@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { JournalTypeSchema } from "../enums.js";
 import { PaginationInputSchema } from "../pagination.js";
+import { IncludeDeletedQuerySchema } from "../query.js";
 import {
   AccountingEntrySchema,
   CreateAccountingEntryInputSchema,
@@ -29,16 +30,7 @@ export type JevByMonthInput = z.infer<typeof JevByMonthInputSchema>;
 
 export type JevByDateRangeInput = z.infer<typeof JevByDateRangeInputSchema>;
 
-export const JevByIdQuerySchema = z.object({
-  includeDeleted: z
-    .stringbool({
-      truthy: ["true"],
-      falsy: ["false"],
-      case: "sensitive",
-      error: "includeDeleted must be true or false.",
-    })
-    .default(false),
-});
+export const JevByIdQuerySchema = IncludeDeletedQuerySchema;
 export type JevByIdQuery = z.infer<typeof JevByIdQuerySchema>;
 
 export const JevUserRefSchema = UserRefWithPositionSchema;

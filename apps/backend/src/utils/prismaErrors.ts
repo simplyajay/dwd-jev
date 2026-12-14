@@ -18,7 +18,9 @@ export const nullIfNotFound = async <T>(operation: () => Promise<T>): Promise<T 
   }
 };
 
-const isUniqueViolation = (error: unknown): error is Prisma.PrismaClientKnownRequestError =>
+export const isUniqueViolation = (
+  error: unknown,
+): error is Prisma.PrismaClientKnownRequestError =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
 export const toConflictError = (

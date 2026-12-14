@@ -34,9 +34,47 @@ export const DOCUMENT_CODE_LABELS: Record<DocumentCode, string> = {
   lr: "Liquidation Report",
 };
 
-export const AuditActionSchema = z.enum(["create", "update", "delete"]);
+// JEVs are deleted for good; accounts are deactivated and can be reactivated.
+export const AuditActionSchema = z.enum([
+  "create",
+  "update",
+  "delete",
+  "deactivate",
+  "reactivate",
+  "import",
+]);
 export type AuditAction = z.infer<typeof AuditActionSchema>;
 
 // Not a DB enum (see AuditLog in schema.prisma); add new document types here.
-export const DocumentTypeSchema = z.enum(["jev"]);
+export const DocumentTypeSchema = z.enum(["jev", "account"]);
 export type DocumentType = z.infer<typeof DocumentTypeSchema>;
+
+// Temporary names. The type is derived from the account code's first digit.
+export const AccountTypeSchema = z.enum([
+  "asset",
+  "liability",
+  "equity",
+  "revenue",
+  "expense",
+]);
+export type AccountType = z.infer<typeof AccountTypeSchema>;
+
+export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
+  asset: "Asset",
+  liability: "Liability",
+  equity: "Equity",
+  revenue: "Revenue",
+  expense: "Expense",
+};
+
+export const ImportSkipReasonSchema = z.enum(["exists", "inactive"]);
+export type ImportSkipReason = z.infer<typeof ImportSkipReasonSchema>;
+
+// The side that increases the account's balance.
+export const ACCOUNT_TYPE_NORMAL_BALANCE: Record<AccountType, EntryType> = {
+  asset: "debit",
+  liability: "credit",
+  equity: "credit",
+  revenue: "credit",
+  expense: "debit",
+};

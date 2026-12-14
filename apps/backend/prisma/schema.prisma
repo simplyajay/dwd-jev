@@ -56,6 +56,9 @@ enum AuditAction {
   create
   update
   delete
+  deactivate
+  reactivate
+  import
 
   @@map("audit_action")
 }
@@ -79,14 +82,19 @@ model User {
   // Must equal the access token's ver; bumped on every auth-relevant change.
   tokenVersion    Int       @default(0) @map("token_version")
 
-  approvedByUser  User?         @relation("UserApprovedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
-  approvedUsers   User[]        @relation("UserApprovedBy")
-  createdJevs     Jev[]         @relation("JevCreatedBy")
-  lastUpdatedJevs Jev[]         @relation("JevLastUpdatedBy")
-  deletedJevs     Jev[]         @relation("JevDeletedBy")
-  jevRevisions    JevRevision[] @relation("JevRevisionUpdatedBy")
-  auditLogs       AuditLog[]    @relation("AuditLogActor")
-  refreshToken    RefreshToken?
+  approvedByUser      User?                     @relation("UserApprovedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+  approvedUsers       User[]                    @relation("UserApprovedBy")
+  createdJevs         Jev[]                     @relation("JevCreatedBy")
+  lastUpdatedJevs     Jev[]                     @relation("JevLastUpdatedBy")
+  deletedJevs         Jev[]                     @relation("JevDeletedBy")
+  jevRevisions        JevRevision[]             @relation("JevRevisionUpdatedBy")
+  auditLogs           AuditLog[]                @relation("AuditLogActor")
+  createdAccounts     ChartOfAccounts[]         @relation("AccountCreatedBy")
+  lastUpdatedAccounts ChartOfAccounts[]         @relation("AccountLastUpdatedBy")
+  deactivatedAccounts ChartOfAccounts[]         @relation("AccountDeactivatedBy")
+  accountRevisions    ChartOfAccountsRevision[] @relation("AccountRevisionUpdatedBy")
+  accountImports      ChartOfAccountsImport[]   @relation("AccountImportedBy")
+  refreshToken        RefreshToken?
 
   @@map("users")
 }
@@ -168,17 +176,18 @@ model JevRevision {
 }
 
 model AccountingEntry {
-  id          String    @id @default(uuid()) @db.Uuid
-  jevId       String    @map("jev_id") @db.Uuid
-  sortOrder   Int       @map("sort_order")
-  accountCode String    @map("account_code")
-  accountName String    @map("account_name")
-  entryType   EntryType @map("entry_type")
-  amount      BigInt
+  id                String    @id @default(uuid()) @db.Uuid
+  jevId             String    @map("jev_id") @db.Uuid
+  sortOrder         Int       @map("sort_order")
+  chartOfAccountsId String    @map("chart_of_accounts_id") @db.Uuid
+  entryType         EntryType @map("entry_type")
+  amount            BigInt
 
-  jev          Jev           @relation(fields: [jevId], references: [id], onDelete: Cascade)
-  explanations Explanation[]
+  jev             Jev             @relation(fields: [jevId], references: [id], onDelete: Cascade)
+  chartOfAccounts ChartOfAccounts @relation(fields: [chartOfAccountsId], references: [id], onDelete: Restrict)
+  explanations    Explanation[]
 
+  @@index([chartOfAccountsId])
   @@map("accounting_entries")
 }
 
@@ -210,8 +219,8 @@ model Explanation {
 }
 
 // documentType is a String so new types need no enum migration.
-// documentId has no FK: the revision's id for create/update, the document's
-// id for delete.
+// documentId has no FK: the revision's id for create/update, the import's id
+// for import, the document's own id for the rest.
 model AuditLog {
   id           String      @id @default(uuid()) @db.Uuid
   documentType String      @map("document_type")
@@ -228,15 +237,67 @@ model AuditLog {
   @@index([createdAt, id])
   @@index([actorId, createdAt, id])
   @@index([action, createdAt, id])
+  @@index([documentType, createdAt, id])
   @@map("audit_logs")
 }
 
+// Never deleted, only deactivated. An inactive account's code stays taken. The
+// code's first digit gives the account type (derived, not stored).
 model ChartOfAccounts {
-  id          String  @id @default(uuid()) @db.Uuid
-  accountCode String  @map("account_code")
-  accountName String  @map("account_name")
+  id            String    @id @default(uuid()) @db.Uuid
+  accountCode   String    @unique @map("account_code")
+  accountName   String    @map("account_name")
   /// GSO inventory code (usually 3 digits); the desktop app filters GSO entries by it.
-  gso         String?
+  gso           String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String    @map("created_by") @db.Uuid
+  lastUpdatedAt DateTime  @default(now()) @updatedAt @map("last_updated_at")
+  lastUpdatedBy String    @map("last_updated_by") @db.Uuid
+  deactivatedAt DateTime? @map("deactivated_at")
+  deactivatedBy String?   @map("deactivated_by") @db.Uuid
+
+  createdByUser     User  @relation("AccountCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  lastUpdatedByUser User  @relation("AccountLastUpdatedBy", fields: [lastUpdatedBy], references: [id], onDelete: Restrict)
+  deactivatedByUser User? @relation("AccountDeactivatedBy", fields: [deactivatedBy], references: [id], onDelete: Restrict)
+
+  accountingEntries AccountingEntry[]
+  revisions         ChartOfAccountsRevision[]
 
   @@map("chart_of_accounts")
+}
+
+model ChartOfAccountsRevision {
+  id                String   @id @default(uuid()) @db.Uuid
+  chartOfAccountsId String   @map("chart_of_accounts_id") @db.Uuid
+  // Null on the revision written when the account is created.
+  beforeData        Json?    @map("before_data")
+  afterData         Json     @map("after_data")
+  updatedBy         String   @map("updated_by") @db.Uuid
+  updatedAt         DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at")
+  // Set when the account was added by an import.
+  importId          String?  @map("import_id") @db.Uuid
+
+  chartOfAccounts ChartOfAccounts        @relation(fields: [chartOfAccountsId], references: [id], onDelete: Restrict)
+  updatedByUser   User                   @relation("AccountRevisionUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  import          ChartOfAccountsImport? @relation(fields: [importId], references: [id], onDelete: Restrict)
+
+  @@index([importId])
+  @@map("chart_of_account_revisions")
+}
+
+// Only written when an import adds at least one account.
+model ChartOfAccountsImport {
+  id           String   @id @default(uuid()) @db.Uuid
+  importedBy   String   @map("imported_by") @db.Uuid
+  importedAt   DateTime @default(dbgenerated("clock_timestamp()")) @map("imported_at")
+  addedCount   Int      @map("added_count")
+  skippedCount Int      @map("skipped_count")
+  // The skipped rows as they were in the file, each with the reason.
+  skipped      Json
+
+  importedByUser User @relation("AccountImportedBy", fields: [importedBy], references: [id], onDelete: Restrict)
+
+  revisions ChartOfAccountsRevision[]
+
+  @@map("chart_of_account_imports")
 }

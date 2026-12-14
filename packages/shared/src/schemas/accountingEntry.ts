@@ -7,6 +7,8 @@ export const AccountingEntrySchema = z.object({
   id: z.uuid(),
   jevId: z.uuid(),
   sortOrder: z.number().int(),
+  chartOfAccountsId: z.uuid(),
+  // Read from the chart of accounts, so a renamed account shows its new name.
   accountCode: z.string(),
   accountName: z.string(),
   entryType: EntryTypeSchema,
@@ -17,8 +19,10 @@ export type AccountingEntry = z.infer<typeof AccountingEntrySchema>;
 
 export const CreateAccountingEntryInputSchema = z
   .object({
-    accountCode: z.string().nonempty("Please enter account code."),
-    accountName: z.string().nonempty("Please enter account name."),
+    chartOfAccountsId: z.uuid({
+      error: (issue) =>
+        issue.input ? "Invalid account id." : "Please select an account.",
+    }),
     entryType: EntryTypeSchema.nullable(),
     amount: AmountSchema,
     explanations: z.array(CreateExplanationInputSchema).default([]),

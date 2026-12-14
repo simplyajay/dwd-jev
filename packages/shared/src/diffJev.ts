@@ -104,7 +104,8 @@ export function diffJev(before: JevSnapshot, after: JevSnapshot): JevDiff {
   const accountingMatch = matchByKey(
     before.accountingEntries ?? [],
     after.accountingEntries ?? [],
-    (entry: AccountingEntry) => `${entry.accountCode}::${entry.entryType}`,
+    // By account id, so an account code fix doesn't look like a removed entry.
+    (entry: AccountingEntry) => `${entry.chartOfAccountsId}::${entry.entryType}`,
   );
 
   for (const { index } of accountingMatch.added) added.push(`accountingEntries[${index}]`);

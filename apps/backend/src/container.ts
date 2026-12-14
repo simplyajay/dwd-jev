@@ -2,6 +2,7 @@ import { PrismaUserRepository } from "./repositories/UserRepository.js";
 import { PrismaJevRepository } from "./repositories/JevRepository.js";
 import { PrismaJevRevisionRepository } from "./repositories/JevRevisionRepository.js";
 import { PrismaAuditLogRepository } from "./repositories/AuditLogRepository.js";
+import { PrismaChartOfAccountsRepository } from "./repositories/ChartOfAccountsRepository.js";
 import { PrismaRefreshTokenRepository } from "./repositories/RefreshTokenRepository.js";
 import { PrismaRateLimitRepository } from "./repositories/RateLimitRepository.js";
 import { UserService } from "./services/UserService.js";
@@ -14,6 +15,7 @@ export const userRepository = new PrismaUserRepository();
 const jevRepository = new PrismaJevRepository();
 const jevRevisionRepository = new PrismaJevRevisionRepository();
 const auditLogRepository = new PrismaAuditLogRepository();
+const chartOfAccountsRepository = new PrismaChartOfAccountsRepository();
 const refreshTokenRepository = new PrismaRefreshTokenRepository();
 export const rateLimitRepository = new PrismaRateLimitRepository();
 
@@ -30,6 +32,7 @@ export const authService = new AuthService(
 export const jevService = new JevService(
   jevRepository,
   jevRevisionRepository,
+  chartOfAccountsRepository,
   auditLogRepository,
   userService,
 );

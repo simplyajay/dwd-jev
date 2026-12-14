@@ -7,9 +7,10 @@ import type {
   JevSnapshot,
   PaginatedResult,
 } from "@dwd-jev/shared";
-import { NotFoundError } from "../errors/AppError.js";
+import { NotFoundError, ValidationError } from "../errors/AppError.js";
 import { inTransaction, type Tx } from "../lib/transaction.js";
 import type { IAuditLogRepository } from "../repositories/AuditLogRepository.js";
+import type { IChartOfAccountsRepository } from "../repositories/ChartOfAccountsRepository.js";
 import type {
   DateRange,
   IJevRepository,
@@ -31,6 +32,12 @@ const formatJev = ({
   ...jev
 }: JevWithRelations): Jev => ({
   ...jev,
+  // Code and name come from the chart, so a renamed account shows its new name.
+  accountingEntries: jev.accountingEntries.map(({ chartOfAccounts, ...entry }) => ({
+    ...entry,
+    accountCode: chartOfAccounts.accountCode,
+    accountName: chartOfAccounts.accountName,
+  })),
   createdBy: toUserRefWithPosition(createdByUser),
   lastUpdatedBy: toUserRefWithPosition(lastUpdatedByUser),
   jevDate: toDateOnly(jev.jevDate),
@@ -96,6 +103,7 @@ export class JevService {
   constructor(
     private readonly jevRepository: IJevRepository,
     private readonly jevRevisionRepository: IJevRevisionRepository,
+    private readonly chartOfAccountsRepository: IChartOfAccountsRepository,
     private readonly auditLogRepository: IAuditLogRepository,
     private readonly userService: UserService,
   ) {}
@@ -113,8 +121,31 @@ export class JevService {
     );
   }
 
+  // Rejects the first entry whose account is missing, or inactive and not in keepIds.
+  // The accounts stay locked FOR SHARE until tx ends.
+  private async assertAccountsUsable(
+    entries: CreateJevInput["accountingEntries"],
+    keepIds: Set<string>,
+    tx: Tx,
+  ): Promise<void> {
+    const ids = [...new Set(entries.map((entry) => entry.chartOfAccountsId))];
+    const inactiveById = await this.chartOfAccountsRepository.lockForUse(ids, tx);
+
+    for (const [index, { chartOfAccountsId }] of entries.entries()) {
+      const inactive = inactiveById.get(chartOfAccountsId);
+      const field = `accountingEntries.${index}.chartOfAccountsId`;
+      if (inactive === undefined) {
+        throw new ValidationError("This account is not in the chart of accounts.", field);
+      }
+      if (inactive && !keepIds.has(chartOfAccountsId)) {
+        throw new ValidationError("This account is inactive.", field);
+      }
+    }
+  }
+
   createJev(input: CreateJevInput, createdBy: string): Promise<Jev> {
     return inTransaction(async (tx) => {
+      await this.assertAccountsUsable(input.accountingEntries, new Set(), tx);
       const jev = formatJev(await this.jevRepository.create(input, createdBy, tx));
       const revision = await this.jevRevisionRepository.create(
         {
@@ -168,6 +199,10 @@ export class JevService {
         ? await this.jevRepository.findById(id, { client: tx })
         : null;
       if (!before) throw new NotFoundError("JEV not found.");
+
+      // An inactive account may stay on a JEV that already used it.
+      const keepIds = new Set(before.accountingEntries.map((e) => e.chartOfAccountsId));
+      await this.assertAccountsUsable(input.accountingEntries, keepIds, tx);
 
       const after = formatJev(await this.jevRepository.update(id, input, updatedBy, tx));
       const revision = await this.jevRevisionRepository.create(

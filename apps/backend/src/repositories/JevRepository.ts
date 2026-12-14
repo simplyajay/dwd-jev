@@ -11,7 +11,10 @@ const JEV_FULL_INCLUDE = {
   createdByUser: { select: USER_REF_WITH_POSITION_SELECT },
   lastUpdatedByUser: { select: USER_REF_WITH_POSITION_SELECT },
   accountingEntries: {
-    include: { explanations: true },
+    include: {
+      explanations: true,
+      chartOfAccounts: { select: { accountCode: true, accountName: true } },
+    },
     orderBy: { sortOrder: "asc" },
   },
   supportingDocuments: {
@@ -73,8 +76,7 @@ const buildAccountingEntriesCreate = (entries: ValidatedAccountingEntry[]) =>
 
     return {
       sortOrder: index,
-      accountCode: entry.accountCode,
-      accountName: entry.accountName,
+      chartOfAccountsId: entry.chartOfAccountsId,
       entryType,
       amount: centsFromPesos(amount),
       // Explanations inherit the parent's entryType.
