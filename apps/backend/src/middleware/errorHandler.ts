@@ -15,6 +15,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // From express.json()'s size limit.
+  if (err?.type === "entity.too.large") {
+    res.status(413).json(errorResponse(413, "The request is too large."));
+    return;
+  }
+
   console.error(err);
   res.status(500).json(errorResponse(500, "Internal server error."));
 };
