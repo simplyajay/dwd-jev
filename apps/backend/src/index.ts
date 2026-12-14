@@ -9,6 +9,8 @@ import { startSweeps } from "./sweeps.js";
 
 const app = express();
 
+// A full import is larger than the default 100 KB.
+app.use("/api/chart-of-accounts/import", express.json({ limit: "1mb" }));
 app.use(express.json());
 app.use(requestLogger);
 app.use(responseShape);
