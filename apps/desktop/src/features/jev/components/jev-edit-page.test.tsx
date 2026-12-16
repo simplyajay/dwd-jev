@@ -1,13 +1,17 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/lib/api";
+import { CASH, CHART, INCOME, SUPPLIES } from "@/test/chart-fixtures";
 import { SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { JevEditPage } from "./jev-edit-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { jevs: { get: vi.fn(), update: vi.fn() } } };
+  return {
+    ...actual,
+    api: { jevs: { get: vi.fn(), update: vi.fn() }, chartOfAccounts: { list: vi.fn() } },
+  };
 });
 
 function renderEditPage() {
@@ -20,6 +24,9 @@ function renderEditPage() {
     `/jevs/${SAVED_JEV.id}/edit`,
   );
 }
+
+const accountBox = (box: "code" | "name", row: number) =>
+  screen.getByRole("combobox", { name: `Account ${box}, row ${row}` });
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -43,6 +50,7 @@ async function saveWithPassword(user: User, password = "claude-test-password-1")
 beforeEach(() => {
   vi.mocked(api.jevs.get).mockReset().mockResolvedValue(SAVED_JEV);
   vi.mocked(api.jevs.update).mockReset().mockResolvedValue(SAVED_JEV);
+  vi.mocked(api.chartOfAccounts.list).mockReset().mockResolvedValue(CHART);
 });
 
 describe("JevEditPage", () => {
@@ -67,6 +75,8 @@ describe("JevEditPage", () => {
     );
     expect(screen.getByLabelText("DV No.")).toHaveValue("DV-001");
     expect(screen.getByLabelText("Payee")).toHaveValue("Claude Supplies");
+    expect(accountBox("code", 1)).toHaveValue("5-02");
+    expect(accountBox("name", 1)).toHaveValue("Office Supplies");
     expect(screen.getByRole("textbox", { name: "Debit, row 1" })).toHaveValue("1,500.00");
     expect(screen.getByRole("textbox", { name: "Credit, row 2" })).toHaveValue("1,500.00");
     expect(screen.getByRole("textbox", { name: "Reference, explanation 1, row 1" })).toHaveValue(
@@ -76,6 +86,18 @@ describe("JevEditPage", () => {
       "Supplier invoice",
     );
     expect(screen.getByRole("textbox", { name: "Document no., document 1" })).toHaveValue("PO-12");
+  });
+
+  it("keeps an inactive account the JEV already has, but doesn't offer it", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([CASH, INCOME]);
+    const user = userEvent.setup();
+    renderEditPage();
+    await screen.findByLabelText("JEV No.");
+    expect(accountBox("code", 1)).toHaveValue("5-02");
+
+    await user.type(accountBox("code", 2), "office");
+
+    expect(await screen.findByText("No accounts match.")).toBeVisible();
   });
 
   it("keeps Save disabled until something changes", async () => {
@@ -125,14 +147,18 @@ describe("JevEditPage", () => {
         payeeName: "Claude Office Depot",
         accountingEntries: [
           expect.objectContaining({
-            accountCode: "5-02",
+            chartOfAccountsId: SUPPLIES.id,
             entryType: "debit",
             amount: 1500,
             explanations: [
               { reference: "INV-7", description: "Claude test invoice", amount: 1500 },
             ],
           }),
-          expect.objectContaining({ accountCode: "1-01", entryType: "credit", amount: 1500 }),
+          expect.objectContaining({
+            chartOfAccountsId: CASH.id,
+            entryType: "credit",
+            amount: 1500,
+          }),
         ],
         supportingDocuments: [
           { documentCode: "po", documentNumber: "PO-12", documentDate: "2026-11-01" },
@@ -158,10 +184,14 @@ describe("JevEditPage", () => {
   });
 
   it("disables Save and counts down after too many attempts", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     vi.mocked(api.jevs.update).mockRejectedValue(
       new ApiError(429, "Too many requests. Try again in 45 seconds.", undefined, 45),
     );
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderEditPage();
     await changePayee(user);
 
@@ -171,6 +201,13 @@ describe("JevEditPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     expect(api.jevs.update).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByText("Too many requests. Try again in 43 seconds.")).toBeVisible();
+
+    await act(() => vi.advanceTimersByTimeAsync(43_000));
+    expect(screen.queryByText(/Too many requests/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
   it("shows a taken DV number under its field", async () => {

@@ -9,7 +9,7 @@ import {
   RouterProvider,
   useParams,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api, type JevListRow } from "@/lib/api";
@@ -47,6 +47,8 @@ function ViewStub() {
   return <p>Viewing {jevId}</p>;
 }
 
+let queryClient: QueryClient;
+
 /** The real list page under the same route IDs it reads, with stand-ins for the others. */
 function renderList(url = "/jevs?year=2026&month=1") {
   const rootRoute = createRootRoute({ component: Outlet });
@@ -73,7 +75,7 @@ function renderList(url = "/jevs?year=2026&month=1") {
     ]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   render(
     <QueryClientProvider client={queryClient}>
@@ -123,6 +125,33 @@ describe("JevListPage", () => {
     for (const name of ["First page", "Previous page", "Next page", "Last page"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
     }
+  });
+
+  it("keeps the rows and controls during a background refresh, and says it's refreshing", async () => {
+    renderList();
+    await screen.findByText("2026-01-0001", undefined, { timeout: 5_000 });
+    vi.mocked(api.jevs.listByMonth).mockReturnValue(new Promise(() => {}));
+
+    await act(() => {
+      void queryClient.invalidateQueries();
+    });
+
+    expect(await screen.findByText("Refreshing…")).toBeVisible();
+    expect(screen.getByText("2026-01-0001")).toBeVisible();
+    expect(screen.queryByRole("status", { name: "Loading journal entry vouchers" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Month" })).toBeEnabled();
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeEnabled();
+  });
+
+  it("replaces the rows with the error when a background refresh fails", async () => {
+    renderList();
+    await screen.findByText("2026-01-0001", undefined, { timeout: 5_000 });
+    vi.mocked(api.jevs.listByMonth).mockRejectedValue(new Error("Network down"));
+
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByText("2026-01-0001")).not.toBeInTheDocument();
   });
 
   it("shows Date, JEV No., Journal, Description and Actions, in that order", async () => {

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";
 import { type FieldPath, type FieldValues, type UseFormReturn, useForm } from "react-hook-form";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -259,7 +259,7 @@ function fieldProps<T extends FieldValues>(form: UseFormReturn<T>, clearSubmitEr
   return (name: FieldPath<T>) => ({
     ...form.register(name),
     ...dismissOn(() => {
-      form.clearErrors(name);
+      clearErrorsIfSet(form, name);
       clearSubmitError();
     }),
   });

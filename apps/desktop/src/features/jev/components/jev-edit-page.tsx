@@ -6,16 +6,16 @@ import { useForm } from "react-hook-form";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { PasswordConfirmDialog } from "@/components/password-confirm-dialog";
 import { auditLogQueries } from "@/features/audit-log/api/audit-log-queries";
+import { chartOfAccountsQueries } from "@/features/chart-of-accounts/api/chart-of-accounts-queries";
 import { SettingsLoadError } from "@/features/settings/components/settings-section";
-import { useCountdown } from "@/hooks/use-countdown";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { ApiError, api, errorMessage, tooManyRequestsMessage, type UpdateJevBody } from "@/lib/api";
+import { ApiError, api, errorMessage, type UpdateJevBody } from "@/lib/api";
 import { jevQueries } from "../api/jev-queries";
-import { JevForm } from "../form/jev-form";
+import { JevForm, scrollToFirstError } from "../form/jev-form";
 import {
   type JevFormValues,
   jevFormResolver,
-  takenNumberField,
+  rejectedField,
   toJevBody,
   toJevFormValues,
 } from "../form/jev-form-values";
@@ -59,9 +59,8 @@ function JevEditForm({ jev }: { jev: Jev }) {
   // Validated values waiting for the password.
   const [pending, setPending] = useState<JevFormValues | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  // After a 429, Save waits out the limit.
-  const retryWait = useCountdown();
-  const waiting = retryWait.secondsLeft > 0;
+  // After a 429, Save waits out the limit; the form counts it down.
+  const [retryUntil, setRetryUntil] = useState<number | null>(null);
 
   const form = useForm<JevFormValues>({
     resolver: jevFormResolver,
@@ -76,10 +75,11 @@ function JevEditForm({ jev }: { jev: Jev }) {
   const update = useMutation({
     mutationFn: (input: UpdateJevBody) => api.jevs.update(jev.id, input),
     onSuccess: (saved) => {
+      // The response is the new detail; the lists show the spinner, never rows from before.
       queryClient.setQueryData(jevQueries.detail(jev.id).queryKey, saved);
       return Promise.all([
-        queryClient.invalidateQueries({ queryKey: jevQueries.all }),
-        queryClient.invalidateQueries({ queryKey: auditLogQueries.all }),
+        queryClient.resetQueries({ queryKey: jevQueries.lists }),
+        queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
       ]);
     },
   });
@@ -97,10 +97,14 @@ function JevEditForm({ jev }: { jev: Jev }) {
       await update.mutateAsync({ ...toJevBody(pending), password });
     } catch (error) {
       if (error instanceof ApiError && error.field === "password") throw error;
-      const takenField = takenNumberField(error);
-      if (takenField) form.setError(takenField, { message: errorMessage(error) });
-      else if (error instanceof ApiError && error.retryAfterSeconds) {
-        retryWait.start(error.retryAfterSeconds);
+      const field = rejectedField(error);
+      if (field) {
+        form.setError(field, { message: errorMessage(error) });
+        scrollToFirstError();
+        // If it's an account, the picker's list is out of date.
+        queryClient.invalidateQueries({ queryKey: chartOfAccountsQueries.all });
+      } else if (error instanceof ApiError && error.retryAfterSeconds) {
+        setRetryUntil(Date.now() + error.retryAfterSeconds * 1000);
       } else setSubmitError(errorMessage(error));
       return;
     }
@@ -124,8 +128,9 @@ function JevEditForm({ jev }: { jev: Jev }) {
         onSubmit={onSubmit}
         submitLabel="Save changes"
         // Every save makes a revision, so an unchanged form can't be saved.
-        submitDisabled={!isDirty || waiting}
-        submitError={waiting ? tooManyRequestsMessage(retryWait.secondsLeft) : submitError}
+        submitDisabled={!isDirty}
+        submitError={submitError}
+        retryUntil={retryUntil}
         onDismissSubmitError={() => setSubmitError(null)}
       />
 

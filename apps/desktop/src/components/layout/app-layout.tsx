@@ -52,7 +52,8 @@ export function AppLayout() {
       {/* min-w-0: wide content scrolls inside instead of stretching the page. */}
       <SidebarInset className="min-w-0 overflow-hidden">
         <AppHeader />
-        <div className="min-h-0 flex-1 overflow-auto p-6">
+        {/* data-scroll-area: long tables create only the rows in view of it. */}
+        <div data-scroll-area className="min-h-0 flex-1 overflow-auto p-6">
           <Outlet />
         </div>
       </SidebarInset>

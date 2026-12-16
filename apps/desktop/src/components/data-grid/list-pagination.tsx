@@ -4,6 +4,7 @@ import {
   ChevronRightIcon,
   ChevronsLeftIcon,
   ChevronsRightIcon,
+  Loader2Icon,
   type LucideIcon,
 } from "lucide-react";
 import { useId } from "react";
@@ -24,6 +25,8 @@ interface ListPaginationProps {
   pageSize: PageSize;
   /** Locks every control, e.g. while a page loads. */
   disabled?: boolean;
+  /** Shows that the rows on screen are being reloaded. */
+  refreshing?: boolean;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: PageSize) => void;
 }
@@ -33,6 +36,7 @@ export function ListPagination({
   result,
   pageSize,
   disabled = false,
+  refreshing = false,
   onPageChange,
   onPageSizeChange,
 }: ListPaginationProps) {
@@ -68,6 +72,12 @@ export function ListPagination({
             </SelectContent>
           </Select>
         </div>
+        {refreshing && (
+          <span role="status" className="flex items-center gap-1.5">
+            <Loader2Icon aria-hidden className="size-4 animate-spin" />
+            Refreshing…
+          </span>
+        )}
       </div>
 
       <nav aria-label="Pagination" className="flex items-center gap-1">

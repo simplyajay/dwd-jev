@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
@@ -36,7 +36,11 @@ export function stubPage(name: string) {
 
 /** Renders the given routes under "_app", with React Query and tooltips, at `url`. */
 export function renderRoutes(routes: TestRoute[], url: string) {
-  const rootRoute = createRootRoute({ component: Outlet });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Like the app's router, its context holds the query client.
+  const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+    component: Outlet,
+  });
   const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "_app" });
   const children = routes.map(({ path, component, validateSearch }) =>
     createRoute({
@@ -49,8 +53,8 @@ export function renderRoutes(routes: TestRoute[], url: string) {
   const router = createRouter({
     routeTree: rootRoute.addChildren([appRoute.addChildren(children)]),
     history: createMemoryHistory({ initialEntries: [url] }),
+    context: { queryClient },
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   render(
     <QueryClientProvider client={queryClient}>

@@ -46,9 +46,9 @@ function renderDetail(action: string, documentId = REVISION_ID) {
   return renderRoutes(
     [
       { path: "/audit-logs/", component: stubPage("The audit log") },
-      { path: "/audit-logs/$action/$documentId", component: AuditLogDetailPage },
+      { path: "/audit-logs/$documentType/$action/$documentId", component: AuditLogDetailPage },
     ],
-    `/audit-logs/${action}/${documentId}`,
+    `/audit-logs/jev/${action}/${documentId}`,
   );
 }
 
@@ -132,8 +132,8 @@ describe("AuditLogDetailPage", () => {
     await screen.findByText(/Updated by/);
 
     await router.navigate({
-      to: "/audit-logs/$action/$documentId",
-      params: { action: "delete", documentId: SAVED_JEV.id },
+      to: "/audit-logs/$documentType/$action/$documentId",
+      params: { documentType: "jev", action: "delete", documentId: SAVED_JEV.id },
       state: { auditLogEntry: { actorName: "Test 2, Claude", at: "2026-11-07T04:00:00Z" } },
     });
 

@@ -6,7 +6,7 @@ import {
   type JournalType,
 } from "@dwd-jev/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { Resolver } from "react-hook-form";
+import type { FieldPath, Resolver } from "react-hook-form";
 import { ApiError, type JevBody } from "@/lib/api";
 import { centsToPesos } from "@/lib/money";
 
@@ -56,6 +56,8 @@ export interface ExplanationRow {
 }
 
 export interface AccountRow {
+  /** Set by picking from the chart; the code and name are only shown. */
+  chartOfAccountsId: string;
   accountCode: string;
   accountName: string;
   /** Null until an amount is typed in the Debit or Credit column. */
@@ -80,6 +82,7 @@ export interface JevFormValues extends Record<JournalField, string> {
 }
 
 export const newAccountRow = (): AccountRow => ({
+  chartOfAccountsId: "",
   accountCode: "",
   accountName: "",
   entryType: null,
@@ -136,6 +139,7 @@ export function toJevFormValues(jev: Jev): JevFormValues {
     checkDate: jev.checkDate ?? "",
     payeeName: jev.payeeName ?? "",
     accountingEntries: (jev.accountingEntries ?? []).map((entry) => ({
+      chartOfAccountsId: entry.chartOfAccountsId,
       accountCode: entry.accountCode,
       accountName: entry.accountName,
       entryType: entry.entryType,
@@ -165,9 +169,20 @@ export function switchJournal(values: JevFormValues, journalType: JournalType): 
 }
 
 // raw: submit gets the form values as typed, not the schema's Date-converted output.
-export const jevFormResolver = zodResolver(CreateJevInputSchema, undefined, {
+const schemaResolver = zodResolver(CreateJevInputSchema, undefined, {
   raw: true,
 }) as unknown as Resolver<JevFormValues>;
+
+/**
+ * The schema resolver, told the account list is a field array: rows have no registered field
+ * until they get explanations, and without one the list's own message replaces the rows' errors
+ * instead of going under `root`.
+ */
+export const jevFormResolver: Resolver<JevFormValues> = (values, context, options) =>
+  schemaResolver(values, context, {
+    ...options,
+    names: [...(options.names ?? []), "accountingEntries.0" as FieldPath<JevFormValues>],
+  });
 
 /** The values the API takes for this journal; call after the resolver has passed. */
 export function toJevBody(values: JevFormValues): JevBody {
@@ -184,15 +199,20 @@ export function toJevBody(values: JevFormValues): JevBody {
     jevDate: values.jevDate,
     description: values.description,
     ...journalFields,
-    accountingEntries: values.accountingEntries,
+    accountingEntries: values.accountingEntries.map(
+      ({ accountCode: _code, accountName: _name, ...entry }) => entry,
+    ),
     supportingDocuments: values.supportingDocuments,
   } as JevBody;
 }
 
 const UNIQUE_NUMBER_FIELDS = ["jevNumber", "dvNumber", "adaNumber", "checkNumber"] as const;
 
-/** The number field a 409 says is taken, to show the error under it. */
-export function takenNumberField(error: unknown) {
-  if (!(error instanceof ApiError) || error.status !== 409) return undefined;
-  return UNIQUE_NUMBER_FIELDS.find((field) => field === error.field);
+const ACCOUNT_FIELD = /^accountingEntries\.\d+\.chartOfAccountsId$/;
+
+/** The field a rejected save is about (a taken number, or an account), to show the error there. */
+export function rejectedField(error: unknown): FieldPath<JevFormValues> | undefined {
+  if (!(error instanceof ApiError) || !error.field) return undefined;
+  if (error.status === 409) return UNIQUE_NUMBER_FIELDS.find((field) => field === error.field);
+  return ACCOUNT_FIELD.test(error.field) ? (error.field as FieldPath<JevFormValues>) : undefined;
 }

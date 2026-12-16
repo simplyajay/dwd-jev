@@ -2,24 +2,31 @@ import type { JevByMonthInput } from "@dwd-jev/shared";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
+const all = ["jevs"] as const;
+
 export const jevQueries = {
-  /** Prefix of every JEV query, for invalidation. */
-  all: ["jevs"] as const,
+  /** Prefix of every JEV query. */
+  all,
+  /** Prefix of the month lists; the user's own saves reset it. */
+  lists: [...all, "by-month"] as const,
+  /** Prefixes of single JEVs, live and deleted. */
+  details: [...all, "detail"] as const,
+  deletedDetails: [...all, "deleted"] as const,
   byMonth: (input: JevByMonthInput) =>
     queryOptions({
-      queryKey: [...jevQueries.all, "by-month", input],
+      queryKey: [...jevQueries.lists, input],
       queryFn: () => api.jevs.listByMonth(input),
       placeholderData: keepPreviousData,
     }),
   detail: (id: string) =>
     queryOptions({
-      queryKey: [...jevQueries.all, "detail", id],
+      queryKey: [...jevQueries.details, id],
       queryFn: () => api.jevs.get(id),
     }),
   /** A deleted JEV, as the audit log shows it. */
   deleted: (id: string) =>
     queryOptions({
-      queryKey: [...jevQueries.all, "deleted", id],
+      queryKey: [...jevQueries.deletedDetails, id],
       queryFn: () => api.jevs.get(id, { includeDeleted: true }),
     }),
   /** Revisions never change. */

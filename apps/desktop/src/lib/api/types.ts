@@ -1,9 +1,15 @@
 import type {
   AuditLog,
   AuditLogListInput,
+  ChartOfAccounts,
+  ChartOfAccountsImport,
+  ChartOfAccountsRevision,
   ConfirmPasswordInput,
+  CreateChartOfAccountsInputSchema,
   CreateJevInputSchema,
   CreateUserInput,
+  ImportChartOfAccountsInputSchema,
+  ImportChartOfAccountsResult,
   Jev,
   JevByMonthInput,
   JevListItem,
@@ -33,6 +39,9 @@ export type JevBody = z.input<typeof CreateJevInputSchema>;
 
 /** The update body: the whole JEV plus the user's own password. */
 export type UpdateJevBody = z.input<typeof UpdateJevInputSchema>;
+
+/** An account to add or save, plus the administrator's password. */
+export type ChartOfAccountsBody = z.input<typeof CreateChartOfAccountsInputSchema>;
 
 /** Everything the UI needs from the backend. Screens depend only on this. */
 export interface Api {
@@ -77,6 +86,26 @@ export interface Api {
     delete(id: string, input: ConfirmPasswordInput): Promise<void>;
     /** A create or update revision; its id is that audit log's `documentId`. */
     getRevision(id: string): Promise<JevRevision>;
+  };
+  chartOfAccounts: {
+    /** Every account, not paginated; inactive ones only with `includeInactive`. */
+    list(options?: { includeInactive?: boolean }): Promise<ChartOfAccounts[]>;
+    /** An inactive account is a 404 unless `includeInactive`. */
+    get(id: string, options?: { includeInactive?: boolean }): Promise<ChartOfAccounts>;
+    /** A create or update revision; its id is that audit log's `documentId`. */
+    getRevision(id: string): Promise<ChartOfAccountsRevision>;
+    /** What an import added and skipped, as it was then. */
+    getImport(id: string): Promise<ChartOfAccountsImport>;
+    // Administrators only. A 400 or 409 without a field still has a message for users.
+    create(input: ChartOfAccountsBody): Promise<void>;
+    /** The full account: leaving `gso` out clears it. Inactive accounts can't be edited. */
+    update(id: string, input: ChartOfAccountsBody): Promise<void>;
+    deactivate(id: string, password: string): Promise<void>;
+    reactivate(id: string, password: string): Promise<void>;
+    /** Adds the new codes and skips the rest; `importId` is null when nothing was added. */
+    import(
+      input: z.input<typeof ImportChartOfAccountsInputSchema>,
+    ): Promise<ImportChartOfAccountsResult>;
   };
   auditLogs: {
     /** Newest first. */

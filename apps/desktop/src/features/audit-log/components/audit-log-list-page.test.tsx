@@ -1,5 +1,5 @@
 import type { AuditLog, PaginatedResult } from "@dwd-jev/shared";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
 import { CLAUDE } from "@/test/jev-fixtures";
@@ -33,7 +33,7 @@ function renderList(url = "/audit-logs") {
   return renderRoutes(
     [
       { path: "/audit-logs/", component: AuditLogListPage, validateSearch: AuditLogSearchSchema },
-      { path: "/audit-logs/$action/$documentId", component: stubPage("Entry") },
+      { path: "/audit-logs/$documentType/$action/$documentId", component: stubPage("Entry") },
     ],
     url,
   );
@@ -77,7 +77,39 @@ describe("AuditLogListPage", () => {
 
     await user.click(await screen.findByText(LOG.description));
 
-    expect(await screen.findByText(`Entry update ${LOG.documentId}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Entry jev update ${LOG.documentId}`)).toBeInTheDocument();
+  });
+
+  it("opens an account's entry apart from a JEV's", async () => {
+    const log: AuditLog = {
+      ...LOG,
+      documentType: "account",
+      action: "deactivate",
+      description: "Deactivated account 10101010 Petty Cash",
+    };
+    vi.mocked(api.auditLogs.list).mockResolvedValue(result([log]));
+    const user = userEvent.setup();
+    renderList();
+
+    expect(await screen.findByText("Deactivated")).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "View" }));
+
+    expect(await screen.findByText(`Entry account deactivate ${LOG.documentId}`)).toBeVisible();
+  });
+
+  it("keeps the rows during a background refresh, and says it's refreshing", async () => {
+    const router = renderList();
+    await screen.findByText(LOG.description);
+    vi.mocked(api.auditLogs.list).mockReturnValue(new Promise(() => {}));
+
+    await act(() => {
+      void router.options.context.queryClient.invalidateQueries();
+    });
+
+    expect(await screen.findByText("Refreshing…")).toBeVisible();
+    expect(screen.getByText(LOG.description)).toBeVisible();
+    expect(screen.queryByRole("status", { name: "Loading audit log" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeEnabled();
   });
 
   it("says when there's no activity", async () => {

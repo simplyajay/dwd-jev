@@ -3,11 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
 import { SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
+import { JevListSearchSchema } from "../jev-list-search";
+import { JevListPage } from "./jev-list-page";
 import { JevViewPage } from "./jev-view-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { jevs: { get: vi.fn(), delete: vi.fn() } } };
+  return { ...actual, api: { jevs: { get: vi.fn(), delete: vi.fn(), listByMonth: vi.fn() } } };
 });
 
 function renderViewPage() {
@@ -82,5 +84,39 @@ describe("JevViewPage", () => {
     expect(api.jevs.delete).toHaveBeenCalledWith(SAVED_JEV.id, {
       password: "claude-test-password-1",
     });
+  });
+
+  it("returns to a list that loads afresh, never showing the deleted JEV", async () => {
+    const row = { ...SAVED_JEV, jevNumber: "claude-test-jev-2" };
+    const page = { total: 1, page: 1, pageSize: 20, totalPages: 1 };
+    vi.mocked(api.jevs.listByMonth).mockResolvedValue({ ...page, items: [row] });
+    const user = userEvent.setup();
+    renderRoutes(
+      [
+        { path: "/jevs/", component: JevListPage, validateSearch: JevListSearchSchema },
+        { path: "/jevs/$jevId/", component: JevViewPage },
+      ],
+      "/jevs?year=2026&month=11",
+    );
+    await user.click(await screen.findByText("claude-test-jev-2", undefined, { timeout: 5_000 }));
+    await screen.findByRole("button", { name: "Delete" });
+    let resolveList: (value: Awaited<ReturnType<typeof api.jevs.listByMonth>>) => void = () => {};
+    vi.mocked(api.jevs.listByMonth).mockReturnValue(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete JEV claude-test-jev-2" });
+    await user.type(within(dialog).getByLabelText("Your password"), "claude-test-password-1");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(
+      await screen.findByRole("status", { name: "Loading journal entry vouchers" }),
+    ).toBeVisible();
+    expect(screen.queryByText("claude-test-jev-2")).not.toBeInTheDocument();
+    resolveList({ ...page, total: 0, items: [] });
+    expect(await screen.findByText("No JEVs for November 2026.")).toBeVisible();
   });
 });

@@ -13,11 +13,12 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, api } from "@/lib/api";
 import { toDateOnly } from "@/lib/dates";
+import { account, CASH, CHART, INCOME } from "@/test/chart-fixtures";
 import { JevCreatePage } from "./jev-create-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { jevs: { create: vi.fn() } } };
+  return { ...actual, api: { jevs: { create: vi.fn() }, chartOfAccounts: { list: vi.fn() } } };
 });
 
 // Radix uses pointer capture and scrollIntoView, and the router scrolls the window; jsdom has none.
@@ -109,21 +110,24 @@ async function typeAmount(user: UserEvent, label: string, amount: string) {
   await user.tab();
 }
 
+const accountBox = (box: "code" | "name", row: number) =>
+  screen.getByRole("combobox", { name: `Account ${box}, row ${row}` });
+
 async function fillBalancedGeneralJournal(user: UserEvent) {
   await pickJournal(user, "[GJ] General Journal");
   await user.type(screen.getByLabelText("JEV No."), "claude-test-jev-1");
   await pickDate(user, "JEV date");
   await user.type(screen.getByLabelText("Description"), "Claude test entry");
-  await user.type(screen.getByRole("textbox", { name: "Account code, row 1" }), "1-01");
-  await user.type(screen.getByRole("textbox", { name: "Account name, row 1" }), "Cash");
+  // One account by its code, the other by its name.
+  await user.type(accountBox("code", 1), "1-01{Enter}");
   await typeAmount(user, "Debit, row 1", "1234.5");
-  await user.type(screen.getByRole("textbox", { name: "Account code, row 2" }), "4-01");
-  await user.type(screen.getByRole("textbox", { name: "Account name, row 2" }), "Income");
+  await user.type(accountBox("name", 2), "income{Enter}");
   await typeAmount(user, "Credit, row 2", "1,234.50");
 }
 
 beforeEach(() => {
   vi.mocked(api.jevs.create).mockReset().mockResolvedValue(CREATED);
+  vi.mocked(api.chartOfAccounts.list).mockReset().mockResolvedValue(CHART);
 });
 
 describe("JevCreatePage", () => {
@@ -131,7 +135,7 @@ describe("JevCreatePage", () => {
     renderCreatePage();
 
     expect(await screen.findByLabelText("JEV No.")).toBeDisabled();
-    expect(screen.getByRole("textbox", { name: "Account code, row 1" })).toBeDisabled();
+    expect(accountBox("code", 1)).toBeDisabled();
     expect(screen.getByRole("button", { name: "Create JEV" })).toBeDisabled();
   });
 
@@ -185,15 +189,13 @@ describe("JevCreatePage", () => {
       description: "Claude test entry",
       accountingEntries: [
         {
-          accountCode: "1-01",
-          accountName: "Cash",
+          chartOfAccountsId: CASH.id,
           entryType: "debit",
           amount: 1234.5,
           explanations: [],
         },
         {
-          accountCode: "4-01",
-          accountName: "Income",
+          chartOfAccountsId: INCOME.id,
           entryType: "credit",
           amount: 1234.5,
           explanations: [],
@@ -215,14 +217,13 @@ describe("JevCreatePage", () => {
     await pickJournal(user, "[GJ] General Journal");
 
     await user.click(screen.getByRole("button", { name: "Create JEV" }));
-    expect(await screen.findAllByText("Please enter account code.")).toHaveLength(2);
+    expect(await screen.findAllByText("Please select an account.")).toHaveLength(2);
     expect(screen.getAllByText("Enter debit or credit.")).toHaveLength(2);
 
-    await user.click(screen.getByRole("textbox", { name: "Account name, row 1" }));
+    await user.click(accountBox("name", 1));
 
-    // Row 1's code, name and amount messages are gone; row 2 keeps its own.
-    expect(screen.getAllByText("Please enter account code.")).toHaveLength(1);
-    expect(screen.getAllByText("Please enter account name.")).toHaveLength(1);
+    // Row 1's account and amount messages are gone; row 2 keeps its own.
+    expect(screen.getAllByText("Please select an account.")).toHaveLength(1);
     expect(screen.getAllByText("Enter debit or credit.")).toHaveLength(1);
   });
 
@@ -236,6 +237,22 @@ describe("JevCreatePage", () => {
 
     expect(await screen.findByText("Debit and credit must be balanced.")).toBeInTheDocument();
     expect(api.jevs.create).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("textbox", { name: "Debit, row 1" }));
+    expect(screen.queryByText("Debit and credit must be balanced.")).not.toBeInTheDocument();
+  });
+
+  it("shows the balance message alongside the rows' own errors", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[GJ] General Journal");
+    await typeAmount(user, "Debit, row 1", "5");
+    await typeAmount(user, "Credit, row 2", "3");
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    expect(await screen.findByText("Debit and credit must be balanced.")).toBeInTheDocument();
+    expect(screen.getAllByText("Please select an account.")).toHaveLength(2);
   });
 
   it("shows when explanations don't add up to their account", async () => {
@@ -259,6 +276,11 @@ describe("JevCreatePage", () => {
       await screen.findByText("Explanations must total the account's debit."),
     ).toBeInTheDocument();
     expect(api.jevs.create).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("textbox", { name: "Reference, explanation 1, row 1" }));
+    expect(
+      screen.queryByText("Explanations must total the account's debit."),
+    ).not.toBeInTheDocument();
   });
 
   it("asks for an explanation's reference and description", async () => {
@@ -362,5 +384,185 @@ describe("JevCreatePage", () => {
 
     expect(await screen.findByText("JEV number already exists.")).toBeInTheDocument();
     expect(screen.getByLabelText("JEV No.")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("shows a rejected account on its row, and reloads the accounts", async () => {
+    vi.mocked(api.jevs.create).mockRejectedValue(
+      new ApiError(400, "This account is inactive.", "accountingEntries.1.chartOfAccountsId"),
+    );
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillBalancedGeneralJournal(user);
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    expect(await screen.findByText("This account is inactive.")).toBeVisible();
+    expect(accountBox("code", 2)).toHaveAttribute("aria-invalid", "true");
+    expect(accountBox("name", 2)).toHaveAttribute("aria-invalid", "true");
+    expect(accountBox("code", 1)).toHaveAttribute("aria-invalid", "false");
+    expect(api.chartOfAccounts.list).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("picking an account", () => {
+  async function openForm() {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[GJ] General Journal");
+    return user;
+  }
+  const options = () => screen.getAllByRole("option").map((option) => option.textContent);
+
+  it("lists accounts only once something is typed, and fills both boxes from the code box", async () => {
+    const user = await openForm();
+
+    await user.click(accountBox("code", 1));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.keyboard("4");
+    await user.click(await screen.findByRole("option", { name: /Service Income/ }));
+
+    expect(accountBox("code", 1)).toHaveValue("4-01");
+    expect(accountBox("name", 1)).toHaveValue("Service Income");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("fills both boxes from the name box", async () => {
+    const user = await openForm();
+
+    await user.type(accountBox("name", 1), "bank");
+    expect(options()).toEqual([expect.stringContaining("Cash in Bank")]);
+    await user.keyboard("{Enter}");
+
+    expect(accountBox("code", 1)).toHaveValue("1-01");
+    expect(accountBox("name", 1)).toHaveValue("Cash in Bank");
+  });
+
+  it("finds an account by its GSO without showing it", async () => {
+    const user = await openForm();
+
+    await user.type(accountBox("name", 1), "gso-77");
+
+    expect(options()).toEqual([expect.stringContaining("Service Income")]);
+    expect(screen.getByRole("option")).not.toHaveTextContent("GSO");
+  });
+
+  it("moves through the list with the arrow keys", async () => {
+    const user = await openForm();
+
+    // "0" is in every code; the first match starts highlighted.
+    await user.type(accountBox("code", 1), "0");
+    expect(await screen.findAllByRole("option")).toHaveLength(3);
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowUp}{Enter}");
+
+    expect(accountBox("code", 1)).toHaveValue("4-01");
+  });
+
+  it("keeps the picked account when the box is left without typing", async () => {
+    const user = await openForm();
+    await user.type(accountBox("code", 1), "1-01{Enter}");
+
+    await user.click(accountBox("code", 1));
+    await user.tab();
+
+    expect(accountBox("code", 1)).toHaveValue("1-01");
+    expect(accountBox("name", 1)).toHaveValue("Cash in Bank");
+  });
+
+  it("empties both boxes when the box is left without picking, even for an exact code", async () => {
+    const user = await openForm();
+    await user.type(accountBox("code", 1), "1-01{Enter}");
+
+    await user.click(accountBox("code", 1));
+    await user.keyboard("502");
+    await user.tab();
+
+    expect(accountBox("code", 1)).toHaveValue("");
+    expect(accountBox("name", 1)).toHaveValue("");
+  });
+
+  it("empties both boxes when typed text matching none is left by clicking elsewhere", async () => {
+    const user = await openForm();
+    await user.type(accountBox("code", 1), "1-01{Enter}");
+
+    await user.click(accountBox("name", 1));
+    await user.keyboard("zzz");
+    expect(screen.getByText("No accounts match.")).toBeVisible();
+    await user.click(screen.getByLabelText("Description"));
+
+    expect(accountBox("code", 1)).toHaveValue("");
+    expect(accountBox("name", 1)).toHaveValue("");
+  });
+
+  it("closes the list and restores the account on Escape", async () => {
+    const user = await openForm();
+    await user.type(accountBox("code", 1), "1-01{Enter}");
+
+    await user.click(accountBox("code", 1));
+    await user.keyboard("5{Escape}");
+
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(accountBox("code", 1)).toHaveValue("1-01");
+  });
+
+  it("clears both boxes when either is emptied", async () => {
+    const user = await openForm();
+    await user.type(accountBox("code", 1), "1-01{Enter}");
+
+    await user.clear(accountBox("name", 1));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.tab();
+
+    expect(accountBox("code", 1)).toHaveValue("");
+    expect(accountBox("name", 1)).toHaveValue("");
+  });
+
+  it("shows both accounts that share a name", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([
+      account("b1", "1-99", "Others"),
+      account("b2", "5-99", "Others"),
+    ]);
+    const user = await openForm();
+
+    await user.type(accountBox("name", 1), "Others");
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+    await user.tab();
+
+    // Not a choice between them.
+    expect(accountBox("code", 1)).toHaveValue("");
+  });
+
+  it("offers to try again when the accounts can't be loaded", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockRejectedValueOnce(new ApiError(0, "No connection."));
+    const user = await openForm();
+
+    await user.type(accountBox("code", 1), "1");
+    expect(await screen.findByText("No connection.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // The two codes with a "1".
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+  });
+
+  it("loads the whole chart but offers only active accounts", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([
+      account("b1", "1-98", "Claude Active"),
+      account("b2", "1-99", "Claude Inactive", { deactivatedAt: new Date("2026-11-02T01:00:00Z") }),
+    ]);
+    const user = await openForm();
+
+    await user.type(accountBox("name", 1), "Claude");
+
+    expect(await screen.findAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("option")).toHaveTextContent("Claude Active");
+    expect(api.chartOfAccounts.list).toHaveBeenCalledWith({ includeInactive: true });
+  });
+
+  it("says when the chart is empty", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([]);
+    const user = await openForm();
+
+    await user.type(accountBox("code", 1), "1");
+
+    expect(await screen.findByText(/The chart of accounts is empty/)).toBeVisible();
   });
 });

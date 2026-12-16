@@ -1,7 +1,7 @@
 import type { AuditAction, AuditLog } from "@dwd-jev/shared";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createDataGridColumnHelper, DataGrid } from "@/components/data-grid/data-grid";
 import { ListPagination } from "@/components/data-grid/list-pagination";
 import { type PageSize, readPageSize, storePageSize } from "@/components/data-grid/page-size";
@@ -12,17 +12,21 @@ import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { auditLogQueries } from "../api/audit-log-queries";
 import { AUDIT_LOG_PAGE_SIZE_KEY, rememberAuditLogSearch } from "../audit-log-search";
-import { entryState } from "../entry-state";
+import { entryParams, entryState } from "../entry-state";
 import { ACTION_LABELS } from "../labels";
 
 const route = getRouteApi("/_app/audit-logs/");
 
 const column = createDataGridColumnHelper<AuditLog>();
+const logId = (log: AuditLog) => log.id;
 
 const ACTION_DOTS: Record<AuditAction, string> = {
   create: "bg-emerald-500",
   update: "bg-amber-500",
   delete: "bg-destructive",
+  deactivate: "bg-muted-foreground",
+  reactivate: "bg-sky-500",
+  import: "bg-violet-500",
 };
 
 export function AuditLogListPage() {
@@ -31,10 +35,13 @@ export function AuditLogListPage() {
   const page = search.page ?? 1;
   const [pageSize, setPageSize] = useState<PageSize>(() => readPageSize(AUDIT_LOG_PAGE_SIZE_KEY));
 
-  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery(
+  const { data, isPending, isFetching, isPlaceholderData, isError, error, refetch } = useQuery(
     auditLogQueries.list({ page, pageSize }),
   );
-  const loading = isFetching;
+  // The first load and a new page or page size (or a retry after an error) show the
+  // spinner and lock the controls; a refresh keeps the rows on screen.
+  const loading = isPending || isPlaceholderData || (isError && isFetching);
+  const refreshing = isFetching && !loading;
 
   useEffect(() => rememberAuditLogSearch({ page: search.page }), [search.page]);
 
@@ -71,7 +78,7 @@ export function AuditLogListPage() {
       }),
       column.accessor("action", {
         header: "Action",
-        size: 112,
+        size: 136,
         cell: (cell) => <ActionLabel action={cell.getValue()} />,
       }),
       column.accessor("description", {
@@ -88,11 +95,8 @@ export function AuditLogListPage() {
         cell: (cell) => (
           <Button variant="ghost" size="sm" className="m-1" asChild>
             <Link
-              to="/audit-logs/$action/$documentId"
-              params={{
-                action: cell.row.original.action,
-                documentId: cell.row.original.documentId,
-              }}
+              to="/audit-logs/$documentType/$action/$documentId"
+              params={entryParams(cell.row.original)}
               state={entryState(cell.row.original)}
             >
               View
@@ -104,6 +108,16 @@ export function AuditLogListPage() {
     [],
   );
 
+  const openEntry = useCallback(
+    (log: AuditLog) =>
+      navigate({
+        to: "/audit-logs/$documentType/$action/$documentId",
+        params: entryParams(log),
+        state: entryState(log),
+      }),
+    [navigate],
+  );
+
   return (
     <div className="flex h-full flex-col gap-3">
       {isError && !loading ? (
@@ -113,17 +127,11 @@ export function AuditLogListPage() {
           label="Audit log"
           columns={columns}
           data={data?.items ?? []}
-          getRowId={(log) => log.id}
+          getRowId={logId}
           isLoading={loading}
           loadingIndicator="spinner"
           emptyMessage="No activity yet."
-          onRowClick={(log) =>
-            navigate({
-              to: "/audit-logs/$action/$documentId",
-              params: { action: log.action, documentId: log.documentId },
-              state: entryState(log),
-            })
-          }
+          onRowClick={openEntry}
           className="min-h-0 flex-1"
         />
       )}
@@ -132,6 +140,7 @@ export function AuditLogListPage() {
           result={data}
           pageSize={pageSize}
           disabled={loading}
+          refreshing={refreshing}
           onPageChange={goToPage}
           onPageSizeChange={(size) => {
             setPageSize(size);

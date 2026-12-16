@@ -1,6 +1,7 @@
 import type { AccountingEntry, EntryType, JevSnapshot } from "@dwd-jev/shared";
 import { CornerDownRightIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
+import { DetailItem, Marked } from "@/components/detail-item";
 import { formatDateOnly } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,6 @@ export interface JevHighlights {
 const SIDES: readonly EntryType[] = ["debit", "credit"];
 const EMPTY = "—";
 
-const CHANGED_VALUE = "-mx-1 rounded-sm bg-amber-400/25 px-1 ring-1 ring-amber-500/40";
 const ROW_TONES = {
   added: "rounded-md bg-emerald-500/10",
   removed: "rounded-md bg-destructive/10 line-through decoration-destructive/60",
@@ -66,36 +66,8 @@ export function JevDetails({ jev, highlights }: JevDetailsProps) {
   );
 }
 
-function Marked({ changed, children }: { changed: boolean; children: ReactNode }) {
-  if (!changed) return children;
-  return (
-    <span className={CHANGED_VALUE}>
-      {children}
-      <span className="sr-only"> (changed)</span>
-    </span>
-  );
-}
-
 function RowToneLabel({ tone }: { tone: RowTone | undefined }) {
   return tone ? <span className="sr-only">{ROW_TONE_LABELS[tone]}</span> : null;
-}
-
-interface ItemProps {
-  label: string;
-  changed: boolean;
-  className?: string;
-  children: ReactNode;
-}
-
-function Item({ label, changed, className, children }: ItemProps) {
-  return (
-    <div className={cn("min-w-0", className)}>
-      <p className="text-muted-foreground text-sm">{label}</p>
-      <p className="mt-1 wrap-break-word">
-        <Marked changed={changed}>{children}</Marked>
-      </p>
-    </div>
-  );
 }
 
 const dateOrEmpty = (value: string | null) => (value ? formatDateOnly(value) : EMPTY);
@@ -108,48 +80,48 @@ function VoucherSection({ jev, marks }: { jev: JevSnapshot; marks: Marks }) {
   return (
     <JevSection title="Voucher">
       <div className="grid grid-cols-3 gap-4">
-        <Item label="Journal" changed={marks.changed("journalType")}>
+        <DetailItem label="Journal" changed={marks.changed("journalType")}>
           {JOURNAL_LABELS[jev.journalType]}
-        </Item>
-        <Item label="JEV No." changed={marks.changed("jevNumber")} className="tabular-nums">
+        </DetailItem>
+        <DetailItem label="JEV No." changed={marks.changed("jevNumber")} className="tabular-nums">
           {jev.jevNumber}
-        </Item>
-        <Item label="JEV date" changed={marks.changed("jevDate")}>
+        </DetailItem>
+        <DetailItem label="JEV date" changed={marks.changed("jevDate")}>
           {formatDateOnly(jev.jevDate)}
-        </Item>
+        </DetailItem>
       </div>
 
       {references.length > 0 && (
         <div className="grid grid-cols-4 gap-4">
           {references.map((pair) => (
             <Fragment key={pair.label}>
-              <Item
+              <DetailItem
                 label={`${pair.label} No.`}
                 changed={marks.changed(pair.number)}
                 className="tabular-nums"
               >
                 {jev[pair.number] || EMPTY}
-              </Item>
-              <Item label={`${pair.label} date`} changed={marks.changed(pair.date)}>
+              </DetailItem>
+              <DetailItem label={`${pair.label} date`} changed={marks.changed(pair.date)}>
                 {dateOrEmpty(jev[pair.date])}
-              </Item>
+              </DetailItem>
             </Fragment>
           ))}
         </div>
       )}
 
       <div className="grid grid-cols-3 gap-4">
-        <Item
+        <DetailItem
           label="Description"
           changed={marks.changed("description")}
           className={cn("whitespace-pre-wrap", hasPayee ? "col-span-2" : "col-span-3")}
         >
           {jev.description}
-        </Item>
+        </DetailItem>
         {hasPayee && (
-          <Item label="Payee" changed={marks.changed("payeeName")}>
+          <DetailItem label="Payee" changed={marks.changed("payeeName")}>
             {jev.payeeName || EMPTY}
-          </Item>
+          </DetailItem>
         )}
       </div>
     </JevSection>

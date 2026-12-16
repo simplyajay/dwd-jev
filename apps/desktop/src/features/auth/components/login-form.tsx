@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -33,13 +33,12 @@ export function LoginForm() {
     defaultValues: { username: rememberedUsername ?? "", password: "" },
   });
 
-  const { clearErrors } = form;
   const { errors, isSubmitting } = form.formState;
 
   // Correcting a field also drops the sign-in error.
   const dismissErrorsOn = (field: keyof LoginInput) =>
     dismissOn(() => {
-      clearErrors(field);
+      clearErrorsIfSet(form, field);
       setSubmitError(null);
     });
 

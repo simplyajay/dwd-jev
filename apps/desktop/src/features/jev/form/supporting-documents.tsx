@@ -2,7 +2,7 @@ import type { DocumentCode, JournalType } from "@dwd-jev/shared";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { Controller, type UseFormReturn, useFieldArray, useFormState } from "react-hook-form";
 import { DatePicker } from "@/components/form/date-picker";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -35,7 +35,7 @@ interface SupportingDocumentsProps {
 
 /** Documents behind the voucher, limited to the types the journal accepts. */
 export function SupportingDocuments({ form, journalType }: SupportingDocumentsProps) {
-  const { control, register, clearErrors } = form;
+  const { control, register } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "supportingDocuments" });
   const { errors } = useFormState({ control, name: "supportingDocuments" });
   const allowed = journalType ? ALLOWED_DOCUMENT_CODES[journalType] : [];
@@ -64,7 +64,7 @@ export function SupportingDocuments({ form, journalType }: SupportingDocumentsPr
               key={field.id}
               className={EDITABLE_ROW}
               {...dismissOn(() =>
-                clearErrors([
+                clearErrorsIfSet(form, [
                   `${path}.documentNumber`,
                   `${path}.documentCode`,
                   `${path}.documentDate`,

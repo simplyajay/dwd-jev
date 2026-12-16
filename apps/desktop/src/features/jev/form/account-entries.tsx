@@ -1,6 +1,7 @@
 import { type EntryType, toCents } from "@dwd-jev/shared";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import {
+  type Control,
   type FieldPath,
   type UseFormReturn,
   useFieldArray,
@@ -8,9 +9,14 @@ import {
   useWatch,
 } from "react-hook-form";
 import { AmountInput } from "@/components/form/amount-input";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import type { AccountOption } from "@/features/chart-of-accounts/account-options";
+import { AccountCombobox } from "@/features/chart-of-accounts/components/account-combobox";
+import {
+  type AccountOptionsState,
+  useAccountOptions,
+} from "@/features/chart-of-accounts/hooks/use-account-options";
 import { formatPesos } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Explanations } from "./explanations";
@@ -32,18 +38,16 @@ const arrayMessage = (error: ArrayError) => error?.root?.message ?? error?.messa
 // Where the resolver puts errors about the whole list (balance, minimum rows).
 const LIST_ERROR = "accountingEntries.root" as FieldPath<JevFormValues>;
 
-/** Account rows with their explanations, and the debit/credit totals. */
-export function AccountEntries({ form }: { form: UseFormReturn<JevFormValues> }) {
-  const { control } = form;
-  const { fields, append, remove } = useFieldArray({ control, name: "accountingEntries" });
-  const entries = useWatch({ control, name: "accountingEntries" });
-  const { errors } = useFormState({ control, name: "accountingEntries" });
+interface AccountEntriesProps {
+  form: UseFormReturn<JevFormValues>;
+}
 
-  const totals = { debit: 0, credit: 0 };
-  for (const entry of entries ?? []) {
-    if (entry.entryType) totals[entry.entryType] += toCents(entry.amount ?? 0);
-  }
-  const balanced = totals.debit === totals.credit;
+/** Account rows with their explanations, and the debit/credit totals. */
+export function AccountEntries({ form }: AccountEntriesProps) {
+  const { control } = form;
+  const accounts = useAccountOptions();
+  const { fields, append, remove } = useFieldArray({ control, name: "accountingEntries" });
+  const { errors } = useFormState({ control, name: "accountingEntries" });
   const listError = arrayMessage(errors.accountingEntries as ArrayError);
 
   return (
@@ -62,23 +66,13 @@ export function AccountEntries({ form }: { form: UseFormReturn<JevFormValues> })
             key={field.id}
             form={form}
             index={index}
+            accounts={accounts}
             onRemove={fields.length > MIN_ACCOUNT_ROWS ? () => remove(index) : undefined}
           />
         ))}
       </div>
 
-      <div className={cn(GRID, "mt-2 items-center border-t px-1 pt-3 font-medium text-sm")}>
-        <span className="col-span-2">Total</span>
-        {SIDES.map((side) => (
-          <span
-            key={side}
-            data-testid={`total-${side}`}
-            className={cn("pr-2.5 text-right tabular-nums", !balanced && "text-destructive")}
-          >
-            {formatPesos(totals[side] / 100)}
-          </span>
-        ))}
-      </div>
+      <AccountTotals control={control} />
       {listError && (
         <p data-form-error className="mt-2 text-destructive text-sm">
           {listError}
@@ -99,15 +93,42 @@ export function AccountEntries({ form }: { form: UseFormReturn<JevFormValues> })
   );
 }
 
+/** On its own so only the totals redraw as amounts are typed. */
+function AccountTotals({ control }: { control: Control<JevFormValues> }) {
+  const entries = useWatch({ control, name: "accountingEntries" });
+
+  const totals = { debit: 0, credit: 0 };
+  for (const entry of entries ?? []) {
+    if (entry.entryType) totals[entry.entryType] += toCents(entry.amount ?? 0);
+  }
+  const balanced = totals.debit === totals.credit;
+
+  return (
+    <div className={cn(GRID, "mt-2 items-center border-t px-1 pt-3 font-medium text-sm")}>
+      <span className="col-span-2">Total</span>
+      {SIDES.map((side) => (
+        <span
+          key={side}
+          data-testid={`total-${side}`}
+          className={cn("pr-2.5 text-right tabular-nums", !balanced && "text-destructive")}
+        >
+          {formatPesos(totals[side] / 100)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 interface AccountEntryRowProps {
   form: UseFormReturn<JevFormValues>;
   index: number;
+  accounts: AccountOptionsState;
   /** Absent for the first rows, which can't be removed. */
   onRemove?: () => void;
 }
 
-function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
-  const { control, register, setValue, clearErrors } = form;
+function AccountEntryRow({ form, index, accounts, onRemove }: AccountEntryRowProps) {
+  const { control, setValue } = form;
   const path = `accountingEntries.${index}` as const;
   const row = useWatch({ control, name: path });
   const { errors } = useFormState({ control, name: path });
@@ -119,8 +140,15 @@ function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
   const dirty = { shouldDirty: true };
 
   const clearRowErrors = () =>
-    clearErrors([`${path}.accountCode`, `${path}.accountName`, `${path}.amount`]);
-  const clearExplanationErrors = () => clearErrors([`${path}.explanations`, LIST_ERROR]);
+    clearErrorsIfSet(form, [`${path}.chartOfAccountsId`, `${path}.amount`]);
+  const clearExplanationErrors = () => clearErrorsIfSet(form, [`${path}.explanations`, LIST_ERROR]);
+
+  // Either box picks the whole account.
+  const pickAccount = (account: AccountOption | null) => {
+    setValue(`${path}.chartOfAccountsId`, account?.id ?? "", dirty);
+    setValue(`${path}.accountCode`, account?.accountCode ?? "", dirty);
+    setValue(`${path}.accountName`, account?.accountName ?? "", dirty);
+  };
 
   // Typing in a column puts the row on that side; clearing it keeps the side.
   const commitAmount = (column: EntryType, amount: number | undefined) => {
@@ -132,7 +160,13 @@ function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
     setValue(`${path}.amount`, amount, dirty);
   };
 
-  const canAddExplanations = !!row?.accountCode && !!row?.accountName;
+  const accountError = rowErrors?.chartOfAccountsId;
+  const picker = {
+    selectedId: row?.chartOfAccountsId ?? "",
+    accounts,
+    onPick: pickAccount,
+    invalid: !!accountError,
+  };
 
   return (
     // One row per entry: the account, its errors, its explanations and the Add link.
@@ -140,17 +174,15 @@ function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
       {/* Any interaction with the account's fields clears its errors. */}
       <div {...dismissOn(clearRowErrors)}>
         <div className={GRID}>
-          <Input
-            variant="table"
-            aria-label={`Account code, row ${rowNumber}`}
-            aria-invalid={!!rowErrors?.accountCode}
-            {...register(`${path}.accountCode`)}
+          <AccountCombobox
+            label={`Account code, row ${rowNumber}`}
+            text={row?.accountCode ?? ""}
+            {...picker}
           />
-          <Input
-            variant="table"
-            aria-label={`Account name, row ${rowNumber}`}
-            aria-invalid={!!rowErrors?.accountName}
-            {...register(`${path}.accountName`)}
+          <AccountCombobox
+            label={`Account name, row ${rowNumber}`}
+            text={row?.accountName ?? ""}
+            {...picker}
           />
           {SIDES.map((column) => (
             <AmountInput
@@ -159,7 +191,7 @@ function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
               aria-label={`${SIDE_LABELS[column]}, row ${rowNumber}`}
               value={side === column ? row?.amount : undefined}
               invalid={!!rowErrors?.amount}
-              onFocus={() => clearErrors(LIST_ERROR)}
+              onFocus={() => clearErrorsIfSet(form, LIST_ERROR)}
               onCommit={(amount) => commitAmount(column, amount)}
             />
           ))}
@@ -180,11 +212,10 @@ function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
           )}
         </div>
 
-        {(rowErrors?.accountCode || rowErrors?.accountName || rowErrors?.amount) && (
-          // Each message sits under its own field; the amount's spans Debit and Credit.
+        {(accountError || rowErrors?.amount) && (
+          // The account's message spans code and name; the amount's spans Debit and Credit.
           <div data-form-error className={cn(GRID, "pt-1 text-destructive text-sm")}>
-            <p>{rowErrors?.accountCode?.message}</p>
-            <p>{rowErrors?.accountName?.message}</p>
+            <p className="col-span-2">{accountError?.message}</p>
             <p className="col-span-2">{rowErrors?.amount?.message}</p>
           </div>
         )}
@@ -196,7 +227,7 @@ function AccountEntryRow({ form, index, onRemove }: AccountEntryRowProps) {
         row={row}
         side={side}
         error={explanationsError}
-        canAdd={canAddExplanations}
+        canAdd={!!row?.chartOfAccountsId}
         onDismissErrors={clearExplanationErrors}
       />
     </div>

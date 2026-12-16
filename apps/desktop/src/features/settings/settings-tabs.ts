@@ -1,19 +1,8 @@
 import type { SafeUserType } from "@dwd-jev/shared";
-import {
-  BookTextIcon,
-  type LucideIcon,
-  SlidersHorizontalIcon,
-  UserIcon,
-  UsersIcon,
-} from "lucide-react";
+import { type LucideIcon, SlidersHorizontalIcon, UserIcon, UsersIcon } from "lucide-react";
 import { z } from "zod";
 
-export const SettingsTabIdSchema = z.enum([
-  "account",
-  "organization",
-  "general",
-  "chart-of-accounts",
-]);
+export const SettingsTabIdSchema = z.enum(["account", "organization", "general"]);
 export type SettingsTabId = z.infer<typeof SettingsTabIdSchema>;
 
 export const DEFAULT_SETTINGS_TAB: SettingsTabId = "account";
@@ -30,12 +19,6 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { id: "account", label: "Account", icon: UserIcon, isAvailable: () => true },
   { id: "organization", label: "Organization", icon: UsersIcon, isAvailable: () => true },
   { id: "general", label: "General", icon: SlidersHorizontalIcon, isAvailable: () => true },
-  {
-    id: "chart-of-accounts",
-    label: "Chart of accounts",
-    icon: BookTextIcon,
-    isAvailable: () => true,
-  },
 ];
 
 export function isAdmin(user: SafeUserType): boolean {

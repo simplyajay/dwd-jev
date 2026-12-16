@@ -25,13 +25,14 @@ export function JevViewPage() {
 
   const deleteJev = async (password: string) => {
     await api.jevs.delete(jevId, { password });
+    // Before leaving, so the list loads afresh instead of briefly showing the deleted JEV.
+    await Promise.all([
+      queryClient.resetQueries({ queryKey: jevQueries.lists }),
+      queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
+    ]);
     // Leave first, so this page doesn't refetch the deleted JEV.
     await navigate({ to: "/jevs", search: listSearch });
     queryClient.removeQueries({ queryKey: jevQueries.detail(jevId).queryKey });
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: jevQueries.all }),
-      queryClient.invalidateQueries({ queryKey: auditLogQueries.all }),
-    ]);
   };
 
   return (

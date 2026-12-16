@@ -2,7 +2,7 @@ import { type ConfirmPasswordInput, ConfirmPasswordInputSchema } from "@dwd-jev/
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -98,7 +98,7 @@ function PasswordConfirmForm({
           error={errors.password}
           {...form.register("password")}
           {...dismissOn(() => {
-            form.clearErrors("password");
+            clearErrorsIfSet(form, "password");
             setSubmitError(null);
           })}
         />

@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -96,7 +96,7 @@ function PersonalInfoStep({
   const { errors } = form.formState;
 
   const dismissErrorsOn = (field: keyof PersonalInfoInput) =>
-    dismissOn(() => form.clearErrors(field));
+    dismissOn(() => clearErrorsIfSet(form, field));
 
   return (
     <form onSubmit={form.handleSubmit(onNext)} noValidate>
@@ -158,7 +158,7 @@ function AccountInfoStep({
   // Correcting any field also drops the submit error above the form.
   const dismissErrorsOn = (field: keyof AccountInfoInput) =>
     dismissOn(() => {
-      form.clearErrors(field);
+      clearErrorsIfSet(form, field);
       setSubmitError(null);
     });
 

@@ -15,15 +15,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { auditLogQueries } from "@/features/audit-log/api/audit-log-queries";
+import { chartOfAccountsQueries } from "@/features/chart-of-accounts/api/chart-of-accounts-queries";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api, errorMessage, type JevBody } from "@/lib/api";
 import { jevQueries } from "../api/jev-queries";
-import { JevForm } from "../form/jev-form";
+import { JevForm, scrollToFirstError } from "../form/jev-form";
 import {
   emptyJevForm,
   type JevFormValues,
   jevFormResolver,
-  takenNumberField,
+  rejectedField,
   toJevBody,
 } from "../form/jev-form-values";
 import { useRememberedJevListSearch } from "../jev-list-search";
@@ -32,7 +33,6 @@ import { BackToListButton } from "./jev-page-header";
 export function JevCreatePage() {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Kept after closing, so the dialog's text doesn't blank out as it fades.
   const [created, setCreated] = useState<Jev | null>(null);
   const [createdOpen, setCreatedOpen] = useState(false);
 
@@ -49,10 +49,11 @@ export function JevCreatePage() {
   );
   const create = useMutation({
     mutationFn: (input: JevBody) => api.jevs.create(input),
+    // Reset, not invalidated: the lists show the spinner, never rows from before the save.
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: jevQueries.all }),
-        queryClient.invalidateQueries({ queryKey: auditLogQueries.all }),
+        queryClient.resetQueries({ queryKey: jevQueries.lists }),
+        queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
       ]),
   });
 
@@ -64,9 +65,12 @@ export function JevCreatePage() {
       setCreated(jev);
       setCreatedOpen(true);
     } catch (error) {
-      const takenField = takenNumberField(error);
-      if (takenField) {
-        form.setError(takenField, { message: errorMessage(error) });
+      const field = rejectedField(error);
+      if (field) {
+        form.setError(field, { message: errorMessage(error) });
+        scrollToFirstError();
+        // If it's an account, the picker's list is out of date.
+        queryClient.invalidateQueries({ queryKey: chartOfAccountsQueries.all });
         return;
       }
       setSubmitError(errorMessage(error));

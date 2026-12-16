@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createDataGridColumnHelper, DataGrid } from "@/components/data-grid/data-grid";
 import { ListPagination } from "@/components/data-grid/list-pagination";
 import { type PageSize, readPageSize, storePageSize } from "@/components/data-grid/page-size";
@@ -34,6 +34,7 @@ const MONTH_NAMES = Array.from({ length: 12 }, (_, index) =>
 );
 
 const column = createDataGridColumnHelper<JevListRow>();
+const jevId = (jev: JevListRow) => jev.id;
 
 export function JevListPage() {
   const search = route.useSearch();
@@ -41,11 +42,13 @@ export function JevListPage() {
   const { year, month, page } = resolveJevListSearch(search);
   const [pageSize, setPageSize] = useState<PageSize>(() => readPageSize(JEV_PAGE_SIZE_KEY));
 
-  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery(
+  const { data, isPending, isFetching, isPlaceholderData, isError, error, refetch } = useQuery(
     jevQueries.byMonth({ year, month, page, pageSize }),
   );
-  // Any fetch (first load, new page or month, refresh) locks the controls.
-  const loading = isFetching;
+  // The first load and a new page, month or page size (or a retry after an error) show the
+  // spinner and lock the controls; a refresh keeps the rows on screen.
+  const loading = isPending || isPlaceholderData || (isError && isFetching);
+  const refreshing = isFetching && !loading;
 
   useEffect(
     () =>
@@ -122,6 +125,10 @@ export function JevListPage() {
     [],
   );
 
+  const openJev = useCallback(
+    (jev: JevListRow) => navigate({ to: "/jevs/$jevId", params: { jevId: jev.id } }),
+    [navigate],
+  );
   const period = month === 0 ? String(year) : `${MONTH_NAMES[month - 1]} ${year}`;
 
   return (
@@ -177,11 +184,11 @@ export function JevListPage() {
           label="Journal entry vouchers"
           columns={columns}
           data={data?.items ?? []}
-          getRowId={(jev) => jev.id}
+          getRowId={jevId}
           isLoading={loading}
           loadingIndicator="spinner"
           emptyMessage={`No JEVs for ${period}.`}
-          onRowClick={(jev) => navigate({ to: "/jevs/$jevId", params: { jevId: jev.id } })}
+          onRowClick={openJev}
           className="min-h-0 flex-1"
         />
       )}
@@ -191,6 +198,7 @@ export function JevListPage() {
           result={data}
           pageSize={pageSize}
           disabled={loading}
+          refreshing={refreshing}
           onPageChange={goToPage}
           onPageSizeChange={(size) => {
             setPageSize(size);

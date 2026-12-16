@@ -24,9 +24,6 @@ vi.mock("@/features/users/components/account-settings", () => ({
 vi.mock("@/features/users/components/organization-settings", () => ({
   OrganizationSettings: () => null,
 }));
-vi.mock("@/features/chart-of-accounts/components/chart-of-accounts-settings", () => ({
-  ChartOfAccountsSettings: () => null,
-}));
 vi.mock("@/features/theme/components/theme-settings", () => ({ ThemeSettings: () => null }));
 
 // The config's clearMocks sometimes kept the previous test's calls.

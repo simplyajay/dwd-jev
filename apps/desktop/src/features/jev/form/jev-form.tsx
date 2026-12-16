@@ -2,7 +2,7 @@ import type { JournalType } from "@dwd-jev/shared";
 import { useId } from "react";
 import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import { DatePicker } from "@/components/form/date-picker";
-import { dismissOn } from "@/components/form/dismiss-on";
+import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useSecondsUntil } from "@/hooks/use-countdown";
+import { tooManyRequestsMessage } from "@/lib/api";
 import { JevSection } from "../components/jev-section";
 import { JOURNAL_LABELS } from "../labels";
 import { AccountEntries } from "./account-entries";
@@ -38,6 +40,8 @@ interface JevFormProps {
   submitDisabled?: boolean;
   submitError: string | null;
   onDismissSubmitError: () => void;
+  /** After a 429: when saving is allowed again, as a `Date.now()` time. */
+  retryUntil?: number | null;
 }
 
 /** The JEV fields for the picked journal; only the journal is editable until one is picked. */
@@ -48,8 +52,9 @@ export function JevForm({
   submitDisabled = false,
   submitError,
   onDismissSubmitError,
+  retryUntil = null,
 }: JevFormProps) {
-  const { control, register, clearErrors, formState } = form;
+  const { control, register, formState } = form;
   const { errors, isSubmitting } = formState;
   const journalType = useWatch({ control, name: "journalType" }) || undefined;
   const journalFields = journalType ? JOURNAL_FIELDS[journalType] : [];
@@ -57,7 +62,7 @@ export function JevForm({
 
   const field = (name: "jevNumber" | "payeeName" | "dvNumber" | "adaNumber" | "checkNumber") => ({
     ...register(name),
-    ...dismissOn(() => clearErrors(name)),
+    ...dismissOn(() => clearErrorsIfSet(form, name)),
   });
 
   return (
@@ -116,14 +121,34 @@ export function JevForm({
           </fieldset>
         </JevSection>
 
-        <div className="flex items-center justify-end gap-4">
-          <FormAlert message={submitError} />
-          <Button type="submit" disabled={!journalType || isSubmitting || submitDisabled}>
-            {isSubmitting ? "Saving…" : submitLabel}
-          </Button>
-        </div>
+        <SubmitRow
+          label={isSubmitting ? "Saving…" : submitLabel}
+          disabled={!journalType || isSubmitting || submitDisabled}
+          error={submitError}
+          retryUntil={retryUntil}
+        />
       </fieldset>
     </form>
+  );
+}
+
+interface SubmitRowProps {
+  label: string;
+  disabled: boolean;
+  error: string | null;
+  retryUntil: number | null;
+}
+
+/** Owns the 429 countdown, so its ticks redraw only this row. */
+function SubmitRow({ label, disabled, error, retryUntil }: SubmitRowProps) {
+  const waitSeconds = useSecondsUntil(retryUntil);
+  return (
+    <div className="flex items-center justify-end gap-4">
+      <FormAlert message={waitSeconds > 0 ? tooManyRequestsMessage(waitSeconds) : error} />
+      <Button type="submit" disabled={disabled || waitSeconds > 0}>
+        {label}
+      </Button>
+    </div>
   );
 }
 
@@ -189,7 +214,7 @@ function DateField({ form, name, label, disabled }: DateFieldProps) {
             onChange={field.onChange}
             invalid={!!error}
             disabled={disabled}
-            onClick={() => form.clearErrors(name)}
+            onClick={() => clearErrorsIfSet(form, name)}
           />
           <FieldError errors={[error]} />
         </Field>
@@ -238,7 +263,7 @@ function DescriptionField({
         aria-invalid={!!error}
         className="disabled:cursor-default"
         {...form.register("description")}
-        {...dismissOn(() => form.clearErrors("description"))}
+        {...dismissOn(() => clearErrorsIfSet(form, "description"))}
       />
       <FieldError errors={[error]} />
     </Field>
@@ -246,7 +271,7 @@ function DescriptionField({
 }
 
 /** Brings the first invalid field or message into view after a failed submit. */
-function scrollToFirstError() {
+export function scrollToFirstError() {
   requestAnimationFrame(() => {
     document
       .querySelector("[aria-invalid='true'], [data-form-error]")

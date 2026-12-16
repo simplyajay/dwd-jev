@@ -1,6 +1,7 @@
 import { fetch } from "@tauri-apps/plugin-http";
 import { setAccessToken } from "./access-token";
 import { authApi } from "./auth-api";
+import { chartOfAccountsApi } from "./chart-of-accounts-api";
 import { ApiError } from "./errors";
 import { setSessionRefresher } from "./http";
 import { usersApi } from "./users-api";
@@ -227,6 +228,16 @@ describe("auth API errors", () => {
 
     expect(error.status).toBe(400);
     expect(error.field).toBe("newPassword");
+    expect(error.message).toBe(message);
+  });
+
+  it("shows every 400 message from the chart of accounts, which has no raw ones", async () => {
+    const message = "Row 3: Please enter account name.";
+    respond(400, { code: 400, message });
+
+    const error = await failure(chartOfAccountsApi.reactivate("id-1", "claude-test-password-1"));
+
+    expect(error.status).toBe(400);
     expect(error.message).toBe(message);
   });
 

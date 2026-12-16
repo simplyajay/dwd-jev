@@ -50,6 +50,8 @@ interface RequestOptions<TSchema extends z.ZodType> {
   body?: unknown;
   /** Validates the envelope's `data`; omit when the caller ignores it. */
   schema?: TSchema;
+  /** Shows a 400's message even without a field, for endpoints whose 400s are all user-facing. */
+  showBadRequestMessages?: boolean;
 }
 
 export async function request<TSchema extends z.ZodType = z.ZodUnknown>(
@@ -65,7 +67,7 @@ export async function request<TSchema extends z.ZodType = z.ZodUnknown>(
     if (renewed) response = await send(options, getAccessToken());
   }
 
-  return readResponse(response, options.schema);
+  return readResponse(response, options);
 }
 
 async function send(
@@ -90,11 +92,11 @@ async function send(
 
 async function readResponse<TSchema extends z.ZodType>(
   response: Response,
-  schema: TSchema | undefined,
+  { schema, showBadRequestMessages = false }: RequestOptions<TSchema>,
 ): Promise<z.output<TSchema>> {
   const payload: unknown = await response.json().catch(() => undefined);
 
-  if (!response.ok) throw toApiError(response.status, payload);
+  if (!response.ok) throw toApiError(response.status, payload, showBadRequestMessages);
 
   const data = (payload as { data?: unknown } | undefined)?.data;
   if (!schema) return data as z.output<TSchema>;
@@ -104,7 +106,7 @@ async function readResponse<TSchema extends z.ZodType>(
   return parsed.data;
 }
 
-function toApiError(status: number, payload: unknown): ApiError {
+function toApiError(status: number, payload: unknown, showBadRequestMessages: boolean): ApiError {
   const parsed = ErrorBodySchema.safeParse(payload);
   if (!parsed.success) return new ApiError(status, UNEXPECTED_ERROR_MESSAGE);
 
@@ -114,8 +116,9 @@ function toApiError(status: number, payload: unknown): ApiError {
   }
 
   // 5xx messages are internals. A 400 is meant for users only when it names
-  // the field it's about; otherwise it's raw validator output.
+  // the field it's about (or the endpoint says so); otherwise it's raw validator output.
   const field = parsed.data.details?.field;
-  const userFacing = status < 500 && (status !== 400 || field !== undefined);
+  const userFacing =
+    status < 500 && (status !== 400 || field !== undefined || showBadRequestMessages);
   return new ApiError(status, userFacing ? parsed.data.message : UNEXPECTED_ERROR_MESSAGE, field);
 }

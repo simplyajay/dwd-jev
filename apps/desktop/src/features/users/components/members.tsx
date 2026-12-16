@@ -1,7 +1,7 @@
 import type { UserSummary } from "@dwd-jev/shared";
 import { useQuery } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   createDataGridColumnHelper,
   DataGrid,
@@ -16,12 +16,15 @@ import { userQueries } from "../api/user-queries";
 import { StatusBadge } from "./status-badge";
 
 const column = createDataGridColumnHelper<UserSummary>();
+const memberId = (member: UserSummary) => member.id;
 
 /** The member list, in the order the backend returns it. */
 export function Members({ onOpen }: { onOpen: (id: string) => void }) {
   const currentUser = useCurrentUser();
   const showStatus = isAdmin(currentUser); // non-admins only ever get active members
   const { data: members, isPending, isError, error, refetch } = useQuery(userQueries.list());
+
+  const openMember = useCallback((member: UserSummary) => onOpen(member.id), [onOpen]);
 
   const columns = useMemo(() => {
     const list: DataGridColumn<UserSummary>[] = [
@@ -82,10 +85,10 @@ export function Members({ onOpen }: { onOpen: (id: string) => void }) {
           label="Members"
           columns={columns}
           data={members ?? []}
-          getRowId={(member) => member.id}
+          getRowId={memberId}
           isLoading={isPending}
           emptyMessage="No members yet."
-          onRowClick={(member) => onOpen(member.id)}
+          onRowClick={openMember}
         />
       )}
     </div>

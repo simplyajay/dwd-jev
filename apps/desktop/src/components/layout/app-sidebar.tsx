@@ -4,6 +4,7 @@ import {
   ChevronsUpDownIcon,
   FileTextIcon,
   HistoryIcon,
+  ListTreeIcon,
   LogOutIcon,
   type LucideIcon,
   PanelLeftCloseIcon,
@@ -42,7 +43,7 @@ import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
-  to: "/jevs" | "/journals" | "/trial-balance" | "/audit-logs";
+  to: "/jevs" | "/journals" | "/trial-balance" | "/chart-of-accounts" | "/audit-logs";
   icon: LucideIcon;
 }
 
@@ -50,6 +51,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Journal Entry Vouchers", to: "/jevs", icon: FileTextIcon },
   { label: "Journals", to: "/journals", icon: BookOpenIcon },
   { label: "Trial Balance", to: "/trial-balance", icon: ScaleIcon },
+  { label: "Chart of Accounts", to: "/chart-of-accounts", icon: ListTreeIcon },
   { label: "Audit Log", to: "/audit-logs", icon: HistoryIcon },
 ];
 

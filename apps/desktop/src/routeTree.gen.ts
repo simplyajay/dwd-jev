@@ -15,13 +15,14 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/_auth/register'
 import { Route as AppAuditLogsIndexRouteImport } from './routes/_app/audit-logs/index'
+import { Route as AppChartOfAccountsIndexRouteImport } from './routes/_app/chart-of-accounts/index'
 import { Route as AppJevsIndexRouteImport } from './routes/_app/jevs/index'
 import { Route as AppJevsNewRouteImport } from './routes/_app/jevs/new'
 import { Route as AppJournalsIndexRouteImport } from './routes/_app/journals/index'
 import { Route as AppTrialBalanceIndexRouteImport } from './routes/_app/trial-balance/index'
-import { Route as AppAuditLogsActionDocumentIdRouteImport } from './routes/_app/audit-logs/$action/$documentId'
 import { Route as AppJevsJevIdIndexRouteImport } from './routes/_app/jevs/$jevId/index'
 import { Route as AppJevsJevIdEditRouteImport } from './routes/_app/jevs/$jevId/edit'
+import { Route as AppAuditLogsDocumentTypeActionDocumentIdRouteImport } from './routes/_app/audit-logs/$documentType/$action/$documentId'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -51,6 +52,11 @@ const AppAuditLogsIndexRoute = AppAuditLogsIndexRouteImport.update({
   path: '/audit-logs/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppChartOfAccountsIndexRoute = AppChartOfAccountsIndexRouteImport.update({
+  id: '/chart-of-accounts/',
+  path: '/chart-of-accounts/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppJevsIndexRoute = AppJevsIndexRouteImport.update({
   id: '/jevs/',
   path: '/jevs/',
@@ -71,12 +77,6 @@ const AppTrialBalanceIndexRoute = AppTrialBalanceIndexRouteImport.update({
   path: '/trial-balance/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppAuditLogsActionDocumentIdRoute =
-  AppAuditLogsActionDocumentIdRouteImport.update({
-    id: '/audit-logs/$action/$documentId',
-    path: '/audit-logs/$action/$documentId',
-    getParentRoute: () => AppRouteRoute,
-  } as any)
 const AppJevsJevIdIndexRoute = AppJevsJevIdIndexRouteImport.update({
   id: '/jevs/$jevId/',
   path: '/jevs/$jevId/',
@@ -87,6 +87,12 @@ const AppJevsJevIdEditRoute = AppJevsJevIdEditRouteImport.update({
   path: '/jevs/$jevId/edit',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppAuditLogsDocumentTypeActionDocumentIdRoute =
+  AppAuditLogsDocumentTypeActionDocumentIdRouteImport.update({
+    id: '/audit-logs/$documentType/$action/$documentId',
+    path: '/audit-logs/$documentType/$action/$documentId',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -94,12 +100,13 @@ export interface FileRoutesByFullPath {
   '/register': typeof AuthRegisterRoute
   '/jevs/new': typeof AppJevsNewRoute
   '/audit-logs/': typeof AppAuditLogsIndexRoute
+  '/chart-of-accounts/': typeof AppChartOfAccountsIndexRoute
   '/jevs/': typeof AppJevsIndexRoute
   '/journals/': typeof AppJournalsIndexRoute
   '/trial-balance/': typeof AppTrialBalanceIndexRoute
-  '/audit-logs/$action/$documentId': typeof AppAuditLogsActionDocumentIdRoute
   '/jevs/$jevId/edit': typeof AppJevsJevIdEditRoute
   '/jevs/$jevId/': typeof AppJevsJevIdIndexRoute
+  '/audit-logs/$documentType/$action/$documentId': typeof AppAuditLogsDocumentTypeActionDocumentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -107,12 +114,13 @@ export interface FileRoutesByTo {
   '/register': typeof AuthRegisterRoute
   '/jevs/new': typeof AppJevsNewRoute
   '/audit-logs': typeof AppAuditLogsIndexRoute
+  '/chart-of-accounts': typeof AppChartOfAccountsIndexRoute
   '/jevs': typeof AppJevsIndexRoute
   '/journals': typeof AppJournalsIndexRoute
   '/trial-balance': typeof AppTrialBalanceIndexRoute
-  '/audit-logs/$action/$documentId': typeof AppAuditLogsActionDocumentIdRoute
   '/jevs/$jevId/edit': typeof AppJevsJevIdEditRoute
   '/jevs/$jevId': typeof AppJevsJevIdIndexRoute
+  '/audit-logs/$documentType/$action/$documentId': typeof AppAuditLogsDocumentTypeActionDocumentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -123,12 +131,13 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/jevs/new': typeof AppJevsNewRoute
   '/_app/audit-logs/': typeof AppAuditLogsIndexRoute
+  '/_app/chart-of-accounts/': typeof AppChartOfAccountsIndexRoute
   '/_app/jevs/': typeof AppJevsIndexRoute
   '/_app/journals/': typeof AppJournalsIndexRoute
   '/_app/trial-balance/': typeof AppTrialBalanceIndexRoute
-  '/_app/audit-logs/$action/$documentId': typeof AppAuditLogsActionDocumentIdRoute
   '/_app/jevs/$jevId/edit': typeof AppJevsJevIdEditRoute
   '/_app/jevs/$jevId/': typeof AppJevsJevIdIndexRoute
+  '/_app/audit-logs/$documentType/$action/$documentId': typeof AppAuditLogsDocumentTypeActionDocumentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -138,12 +147,13 @@ export interface FileRouteTypes {
     | '/register'
     | '/jevs/new'
     | '/audit-logs/'
+    | '/chart-of-accounts/'
     | '/jevs/'
     | '/journals/'
     | '/trial-balance/'
-    | '/audit-logs/$action/$documentId'
     | '/jevs/$jevId/edit'
     | '/jevs/$jevId/'
+    | '/audit-logs/$documentType/$action/$documentId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -151,12 +161,13 @@ export interface FileRouteTypes {
     | '/register'
     | '/jevs/new'
     | '/audit-logs'
+    | '/chart-of-accounts'
     | '/jevs'
     | '/journals'
     | '/trial-balance'
-    | '/audit-logs/$action/$documentId'
     | '/jevs/$jevId/edit'
     | '/jevs/$jevId'
+    | '/audit-logs/$documentType/$action/$documentId'
   id:
     | '__root__'
     | '/_app'
@@ -166,12 +177,13 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/jevs/new'
     | '/_app/audit-logs/'
+    | '/_app/chart-of-accounts/'
     | '/_app/jevs/'
     | '/_app/journals/'
     | '/_app/trial-balance/'
-    | '/_app/audit-logs/$action/$documentId'
     | '/_app/jevs/$jevId/edit'
     | '/_app/jevs/$jevId/'
+    | '/_app/audit-logs/$documentType/$action/$documentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -223,6 +235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditLogsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/chart-of-accounts/': {
+      id: '/_app/chart-of-accounts/'
+      path: '/chart-of-accounts'
+      fullPath: '/chart-of-accounts/'
+      preLoaderRoute: typeof AppChartOfAccountsIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/jevs/': {
       id: '/_app/jevs/'
       path: '/jevs'
@@ -251,13 +270,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTrialBalanceIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/audit-logs/$action/$documentId': {
-      id: '/_app/audit-logs/$action/$documentId'
-      path: '/audit-logs/$action/$documentId'
-      fullPath: '/audit-logs/$action/$documentId'
-      preLoaderRoute: typeof AppAuditLogsActionDocumentIdRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/jevs/$jevId/': {
       id: '/_app/jevs/$jevId/'
       path: '/jevs/$jevId'
@@ -272,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJevsJevIdEditRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/audit-logs/$documentType/$action/$documentId': {
+      id: '/_app/audit-logs/$documentType/$action/$documentId'
+      path: '/audit-logs/$documentType/$action/$documentId'
+      fullPath: '/audit-logs/$documentType/$action/$documentId'
+      preLoaderRoute: typeof AppAuditLogsDocumentTypeActionDocumentIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
   }
 }
 
@@ -279,24 +298,27 @@ interface AppRouteRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppJevsNewRoute: typeof AppJevsNewRoute
   AppAuditLogsIndexRoute: typeof AppAuditLogsIndexRoute
+  AppChartOfAccountsIndexRoute: typeof AppChartOfAccountsIndexRoute
   AppJevsIndexRoute: typeof AppJevsIndexRoute
   AppJournalsIndexRoute: typeof AppJournalsIndexRoute
   AppTrialBalanceIndexRoute: typeof AppTrialBalanceIndexRoute
-  AppAuditLogsActionDocumentIdRoute: typeof AppAuditLogsActionDocumentIdRoute
   AppJevsJevIdEditRoute: typeof AppJevsJevIdEditRoute
   AppJevsJevIdIndexRoute: typeof AppJevsJevIdIndexRoute
+  AppAuditLogsDocumentTypeActionDocumentIdRoute: typeof AppAuditLogsDocumentTypeActionDocumentIdRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppJevsNewRoute: AppJevsNewRoute,
   AppAuditLogsIndexRoute: AppAuditLogsIndexRoute,
+  AppChartOfAccountsIndexRoute: AppChartOfAccountsIndexRoute,
   AppJevsIndexRoute: AppJevsIndexRoute,
   AppJournalsIndexRoute: AppJournalsIndexRoute,
   AppTrialBalanceIndexRoute: AppTrialBalanceIndexRoute,
-  AppAuditLogsActionDocumentIdRoute: AppAuditLogsActionDocumentIdRoute,
   AppJevsJevIdEditRoute: AppJevsJevIdEditRoute,
   AppJevsJevIdIndexRoute: AppJevsJevIdIndexRoute,
+  AppAuditLogsDocumentTypeActionDocumentIdRoute:
+    AppAuditLogsDocumentTypeActionDocumentIdRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

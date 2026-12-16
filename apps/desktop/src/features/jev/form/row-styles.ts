@@ -26,13 +26,13 @@ const IF_DISABLED_NO_HOVER = "[fieldset:disabled_&]:bg-transparent";
 const IF_DISABLED_HIDDEN = "[fieldset:disabled_&]:invisible";
 
 /** Highlighted on hover. The tables' other rows match its px-1. */
-export const EDITABLE_ROW = `group/row rounded-md px-1 ${ROW_PADDING_Y} transition-colors hover:bg-muted/50 ${IF_DISABLED_NO_HOVER}`;
+export const EDITABLE_ROW = `group/row rounded-md px-1 ${ROW_PADDING_Y} hover:bg-muted/50 ${IF_DISABLED_NO_HOVER}`;
 
 /** A row's remove button: shown on hover, or focus so the keyboard reaches it. */
-export const SHOW_ON_ROW_HOVER = `opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 ${IF_DISABLED_HIDDEN}`;
+export const SHOW_ON_ROW_HOVER = `opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 ${IF_DISABLED_HIDDEN}`;
 
 /** An explanation inside an account row: row spacing, no highlight. */
 export const SUB_ROW = `group/sub-row ${ROW_PADDING_Y}`;
 
 /** A sub-row's remove button, like SHOW_ON_ROW_HOVER. */
-export const SHOW_ON_SUB_ROW_HOVER = `opacity-0 transition-opacity group-hover/sub-row:opacity-100 group-focus-within/sub-row:opacity-100 ${IF_DISABLED_HIDDEN}`;
+export const SHOW_ON_SUB_ROW_HOVER = `opacity-0 group-hover/sub-row:opacity-100 group-focus-within/sub-row:opacity-100 ${IF_DISABLED_HIDDEN}`;

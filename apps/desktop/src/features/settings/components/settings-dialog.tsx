@@ -2,7 +2,6 @@ import { Tabs } from "radix-ui";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCurrentUser } from "@/features/auth/auth-context";
-import { ChartOfAccountsSettings } from "@/features/chart-of-accounts/components/chart-of-accounts-settings";
 import { ThemeSettings } from "@/features/theme/components/theme-settings";
 import { AccountSettings } from "@/features/users/components/account-settings";
 import { OrganizationSettings } from "@/features/users/components/organization-settings";
@@ -21,7 +20,6 @@ const PANELS: Record<SettingsTabId, () => ReactNode> = {
   account: AccountSettings,
   organization: OrganizationSettings,
   general: GeneralSettings,
-  "chart-of-accounts": ChartOfAccountsSettings,
 };
 
 function GeneralSettings() {
@@ -73,7 +71,7 @@ export function SettingsDialog() {
           <div className="flex flex-col gap-4 border-r bg-muted/60 p-4">
             <DialogTitle className="px-2 pt-1">Settings</DialogTitle>
             <DialogDescription className="sr-only">
-              Manage your account, organization, appearance and chart of accounts.
+              Manage your account, organization and appearance.
             </DialogDescription>
 
             <Tabs.List aria-label="Settings sections" className="flex flex-col gap-1">
@@ -81,7 +79,7 @@ export function SettingsDialog() {
                 <Tabs.Trigger
                   key={id}
                   value={id}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=active]:bg-primary data-[state=active]:font-medium data-[state=active]:text-primary-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=active]:bg-primary data-[state=active]:font-medium data-[state=active]:text-primary-foreground [&_svg]:size-4 [&_svg]:shrink-0"
                 >
                   <Icon aria-hidden />
                   {label}
