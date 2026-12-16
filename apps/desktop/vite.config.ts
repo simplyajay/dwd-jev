@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const host = process.env.TAURI_DEV_HOST;
 
@@ -12,6 +12,7 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
+    reactDevtools(),
   ],
 
   resolve: {
@@ -39,3 +40,14 @@ export default defineConfig({
     },
   },
 });
+
+// Dev only: connects to the standalone React DevTools (`npx react-devtools`) if it's running.
+function reactDevtools(): Plugin {
+  return {
+    name: "react-devtools",
+    apply: "serve",
+    transformIndexHtml: () => [
+      { tag: "script", attrs: { src: "http://localhost:8097" }, injectTo: "head-prepend" },
+    ],
+  };
+}
