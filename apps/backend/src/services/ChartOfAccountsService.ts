@@ -135,6 +135,21 @@ export class ChartOfAccountsService {
     );
   }
 
+  private async assertGsoAvailable(
+    gso: string,
+    tx: Tx,
+    exceptId?: string,
+  ): Promise<void> {
+    const [existing] = await this.accountRepository.findByGsos([gso], tx);
+    if (!existing || existing.id === exceptId) return;
+    throw new ConflictError(
+      existing.deactivatedAt
+        ? "GSO belongs to an inactive account."
+        : "GSO is already in use.",
+      "gso",
+    );
+  }
+
   private async lockAccount(id: string, tx: Tx): Promise<AccountRow> {
     const account = await this.accountRepository.findByIdForUpdate(id, tx);
     if (!account) throw new NotFoundError("Account not found.");
@@ -168,6 +183,7 @@ export class ChartOfAccountsService {
     return inTransaction(async (tx) => {
       const data = toSnapshot(input);
       await this.assertCodeAvailable(data.accountCode, tx);
+      if (data.gso) await this.assertGsoAvailable(data.gso, tx);
 
       const account = await this.accountRepository.create(data, createdBy, tx);
       const revision = await this.accountRevisionRepository.create(
@@ -212,6 +228,9 @@ export class ChartOfAccountsService {
 
       if (after.accountCode !== before.accountCode) {
         await this.assertCodeAvailable(after.accountCode, tx, id);
+      }
+      if (after.gso && after.gso !== before.gso) {
+        await this.assertGsoAvailable(after.gso, tx, id);
       }
       if (
         accountTypeOf(after.accountCode) !== accountTypeOf(before.accountCode) &&
@@ -317,6 +336,7 @@ export class ChartOfAccountsService {
         }
       }
       if (accounts.length === 0) return { importId: null, added: [], skipped };
+      await this.assertImportGsosAvailable(rows, accounts, tx);
 
       // One insert order for every import, so overlapping imports can't deadlock.
       accounts.sort((a, b) => (a.accountCode < b.accountCode ? -1 : 1));
@@ -345,6 +365,31 @@ export class ChartOfAccountsService {
       const added = await this.accountRepository.findByImportId(importId, tx);
       return { importId, added: added.map(formatAccount), skipped };
     });
+  }
+
+  // Names the first row, in file order, whose GSO another account already has.
+  // The GSOs of skipped rows aren't checked.
+  private async assertImportGsosAvailable(
+    rows: ChartOfAccountsSnapshot[],
+    accounts: ChartOfAccountsSnapshot[],
+    tx: Tx,
+  ): Promise<void> {
+    const gsos = accounts.flatMap(({ gso }) => (gso ? [gso] : []));
+    if (gsos.length === 0) return;
+
+    const taken = await this.accountRepository.findByGsos(gsos, tx);
+    if (taken.length === 0) return;
+
+    const codeByGso = new Map(taken.map((row) => [row.gso, row.accountCode]));
+    const added = new Set(accounts.map((account) => account.accountCode));
+    for (const [index, { accountCode, gso }] of rows.entries()) {
+      const usedBy = gso && added.has(accountCode) ? codeByGso.get(gso) : undefined;
+      if (usedBy) {
+        throw new ConflictError(
+          `Row ${index + 1}: GSO ${gso} is already used by account ${usedBy}.`,
+        );
+      }
+    }
   }
 
   async getAccountImport(id: string): Promise<ChartOfAccountsImport> {

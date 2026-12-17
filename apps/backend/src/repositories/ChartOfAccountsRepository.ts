@@ -24,7 +24,15 @@ const ACCOUNT_UNIQUE_FIELDS: UniqueFieldMap = {
     label: "Account code",
     targets: ["account_code", "chart_of_accounts_account_code_key"],
   },
+  gso: { label: "GSO", targets: ["chart_of_accounts_gso_key"] },
 };
+
+const ACCOUNT_CODE_SELECT = {
+  id: true,
+  accountCode: true,
+  gso: true,
+  deactivatedAt: true,
+} satisfies Prisma.ChartOfAccountsSelect;
 
 export interface FindAccountOptions {
   client?: DbClient;
@@ -34,6 +42,7 @@ export interface FindAccountOptions {
 export interface AccountCodeRow {
   id: string;
   accountCode: string;
+  gso: string | null;
   deactivatedAt: Date | null;
 }
 
@@ -42,8 +51,10 @@ export interface IChartOfAccountsRepository {
   findById(id: string, options?: FindAccountOptions): Promise<AccountRow | null>;
   // Includes inactive accounts, since their codes stay taken.
   findByCodes(accountCodes: string[], tx: Tx): Promise<AccountCodeRow[]>;
+  // Includes inactive accounts, since their GSOs stay taken too.
+  findByGsos(gsos: string[], tx: Tx): Promise<AccountCodeRow[]>;
   create(data: ChartOfAccountsSnapshot, createdBy: string, tx: Tx): Promise<AccountRow>;
-  // Rejects the whole batch if another transaction took one of the codes.
+  // Rejects the whole batch if another transaction took one of the codes or GSOs.
   createMany(
     accounts: (ChartOfAccountsSnapshot & { id: string })[],
     createdBy: string,
@@ -91,7 +102,14 @@ export class PrismaChartOfAccountsRepository implements IChartOfAccountsReposito
   findByCodes(accountCodes: string[], tx: Tx): Promise<AccountCodeRow[]> {
     return tx.chartOfAccounts.findMany({
       where: { accountCode: { in: accountCodes } },
-      select: { id: true, accountCode: true, deactivatedAt: true },
+      select: ACCOUNT_CODE_SELECT,
+    });
+  }
+
+  findByGsos(gsos: string[], tx: Tx): Promise<AccountCodeRow[]> {
+    return tx.chartOfAccounts.findMany({
+      where: { gso: { in: gsos } },
+      select: ACCOUNT_CODE_SELECT,
     });
   }
 

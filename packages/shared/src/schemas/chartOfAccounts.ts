@@ -14,8 +14,9 @@ const ACCOUNT_TYPE_BY_FIRST_DIGIT: Record<string, AccountType> = {
 export const accountTypeFromCode = (accountCode: string): AccountType | null =>
   ACCOUNT_TYPE_BY_FIRST_DIGIT[accountCode.charAt(0)] ?? null;
 
-// Digits, optionally grouped by single hyphens: "1-01-01-010" or "10101010".
-const ACCOUNT_CODE_PATTERN = /^[1-5](?:-?[0-9])*$/;
+// Uppercase letters and digits after a leading 1 to 5, optionally grouped by
+// single hyphens: "10101010", "1-01-01-010" or "40202090-99A".
+const ACCOUNT_CODE_PATTERN = /^[1-5](?:-?[0-9A-Z])*$/;
 
 export const ChartOfAccountsSchema = z.object({
   id: z.uuid(),
@@ -37,19 +38,21 @@ const ChartOfAccountsFieldsSchema = z.object({
   accountCode: z
     .string({ error: "Please enter account code." })
     .trim()
-    .min(1, "Please enter account code.")
+    .toUpperCase()
+    .min(1, { error: "Please enter account code.", abort: true })
     .regex(
       ACCOUNT_CODE_PATTERN,
-      "Account code must start with 1 to 5 and contain only digits and hyphens.",
+      "Account code must start with 1 to 5 and contain only letters, digits and single hyphens.",
     ),
   accountName: z
     .string({ error: "Please enter account name." })
     .trim()
     .min(1, "Please enter account name."),
-  // Leaving it out (or blank) clears it.
+  // Unique when set. Leaving it out (or blank) clears it.
   gso: z
     .string()
     .trim()
+    .toUpperCase()
     .optional()
     .transform((gso) => gso || null),
 });
@@ -101,6 +104,7 @@ const ImportRowsSchema = z
   )
   .transform((rows, ctx) => {
     const rowByCode = new Map<string, number>();
+    const rowByGso = new Map<string, number>();
     const accounts: ChartOfAccountsSnapshot[] = [];
 
     for (const [index, row] of rows.entries()) {
@@ -119,7 +123,7 @@ const ImportRowsSchema = z
         return fail(issue?.message ?? "Invalid account.", issue?.path);
       }
 
-      const { accountCode } = result.data;
+      const { accountCode, gso } = result.data;
       const firstRow = rowByCode.get(accountCode);
       if (firstRow !== undefined) {
         return fail(`Account code ${accountCode} is already in row ${firstRow}.`, [
@@ -127,6 +131,15 @@ const ImportRowsSchema = z
         ]);
       }
       rowByCode.set(accountCode, index + 1);
+
+      if (gso) {
+        const gsoRow = rowByGso.get(gso);
+        if (gsoRow !== undefined) {
+          return fail(`GSO ${gso} is already in row ${gsoRow}.`, ["gso"]);
+        }
+        rowByGso.set(gso, index + 1);
+      }
+
       accounts.push(result.data);
     }
 
