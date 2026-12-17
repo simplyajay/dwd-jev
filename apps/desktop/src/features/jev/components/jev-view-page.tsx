@@ -29,6 +29,7 @@ export function JevViewPage() {
     await Promise.all([
       queryClient.resetQueries({ queryKey: jevQueries.lists }),
       queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
+      queryClient.invalidateQueries({ queryKey: jevQueries.years().queryKey }),
     ]);
     // Leave first, so this page doesn't refetch the deleted JEV.
     await navigate({ to: "/jevs", search: listSearch });

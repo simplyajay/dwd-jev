@@ -14,6 +14,7 @@ import type {
   JevByMonthInput,
   JevListItem,
   JevRevision,
+  JevYears,
   LoginInput,
   PaginatedResult,
   SafeUserType,
@@ -73,6 +74,8 @@ export interface Api {
   jevs: {
     /** `month: 0` lists the whole year. */
     listByMonth(input: JevByMonthInput): Promise<PaginatedResult<JevListRow>>;
+    /** Only the years that have JEVs, newest first; the current year may be missing. */
+    listYears(): Promise<JevYears>;
     /** Amounts are in cents. A deleted JEV is a 404 unless `includeDeleted`. */
     get(id: string, options?: { includeDeleted?: boolean }): Promise<Jev>;
     /** 409 with a field (e.g. "jevNumber") when a number is taken. */

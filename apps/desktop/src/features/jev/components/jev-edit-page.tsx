@@ -80,6 +80,7 @@ function JevEditForm({ jev }: { jev: Jev }) {
       return Promise.all([
         queryClient.resetQueries({ queryKey: jevQueries.lists }),
         queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
+        queryClient.invalidateQueries({ queryKey: jevQueries.years().queryKey }),
       ]);
     },
   });

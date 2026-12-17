@@ -1,9 +1,11 @@
+import { QueryClient } from "@tanstack/react-query";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/lib/api";
 import { CASH, CHART, INCOME, SUPPLIES } from "@/test/chart-fixtures";
 import { SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
+import { jevQueries } from "../api/jev-queries";
 import { JevEditPage } from "./jev-edit-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -181,6 +183,18 @@ describe("JevEditPage", () => {
     expect(await within(dialog).findByText("Incorrect password.")).toBeVisible();
     expect(within(dialog).getByLabelText("Your password")).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByText(`Viewing ${SAVED_JEV.id}`)).not.toBeInTheDocument();
+  });
+
+  it("reloads the years that have JEVs after saving", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    const user = userEvent.setup();
+    renderEditPage();
+    await changePayee(user);
+
+    await saveWithPassword(user);
+
+    await screen.findByText(`Viewing ${SAVED_JEV.id}`);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: jevQueries.years().queryKey });
   });
 
   it("disables Save and counts down after too many attempts", async () => {

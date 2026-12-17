@@ -14,6 +14,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, api } from "@/lib/api";
 import { toDateOnly } from "@/lib/dates";
 import { account, CASH, CHART, INCOME } from "@/test/chart-fixtures";
+import { jevQueries } from "../api/jev-queries";
 import { JevCreatePage } from "./jev-create-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -325,6 +326,18 @@ describe("JevCreatePage", () => {
       { documentCode: "lr", documentNumber: "LR-3", documentDate: PICKED_DATE },
     ]);
     expect(body).not.toHaveProperty("password");
+  });
+
+  it("reloads the years that have JEVs after creating one", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillBalancedGeneralJournal(user);
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    await screen.findByRole("dialog", { name: "JEV created" });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: jevQueries.years().queryKey });
   });
 
   it("starts a supporting document on the journal's first allowed type", async () => {

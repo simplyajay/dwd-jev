@@ -20,8 +20,8 @@ import { formatDateOnly } from "@/lib/dates";
 import { jevQueries } from "../api/jev-queries";
 import {
   JEV_PAGE_SIZE_KEY,
-  JEV_YEARS,
   type JevListSearch,
+  jevYearOptions,
   rememberJevListSearch,
   resolveJevListSearch,
 } from "../jev-list-search";
@@ -45,6 +45,8 @@ export function JevListPage() {
   const { data, isPending, isFetching, isPlaceholderData, isError, error, refetch } = useQuery(
     jevQueries.byMonth({ year, month, page, pageSize }),
   );
+  // Until the years load, or if they can't, the current and selected years are still offered.
+  const { data: yearsWithJevs = [] } = useQuery(jevQueries.years());
   // The first load and a new page, month or page size (or a retry after an error) show the
   // spinner and lock the controls; a refresh keeps the rows on screen.
   const loading = isPending || isPlaceholderData || (isError && isFetching);
@@ -143,7 +145,7 @@ export function JevListPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {JEV_YEARS.map((option) => (
+            {jevYearOptions(yearsWithJevs, year).map((option) => (
               <SelectItem key={option} value={String(option)}>
                 {option}
               </SelectItem>

@@ -18,7 +18,7 @@ import { JevListPage } from "./jev-list-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { jevs: { listByMonth: vi.fn() } } };
+  return { ...actual, api: { jevs: { listByMonth: vi.fn(), listYears: vi.fn() } } };
 });
 
 // Radix Select and the router use browser APIs jsdom lacks.
@@ -94,7 +94,16 @@ beforeEach(() => {
   vi.mocked(api.jevs.listByMonth)
     .mockReset()
     .mockResolvedValue(result([JEV]));
+  vi.mocked(api.jevs.listYears).mockReset().mockResolvedValue([]);
 });
+
+/** Opens the Year dropdown and reads its options. */
+async function yearOptions() {
+  const user = userEvent.setup();
+  await screen.findByText("2026-01-0001", undefined, { timeout: 5_000 });
+  await user.click(screen.getByRole("combobox", { name: "Year" }));
+  return (await screen.findAllByRole("option")).map((option) => Number(option.textContent));
+}
 
 describe("JevListPage", () => {
   it("keeps the headers, fills the body with a spinner, and locks every control, while a page loads", async () => {
@@ -268,6 +277,28 @@ describe("JevListPage", () => {
 
     await screen.findByText("Page 2 of 2");
     expect(router.state.location.search).toMatchObject({ page: 2 });
+  });
+
+  it("lists the years that have JEVs, plus the current and selected years, newest first", async () => {
+    vi.mocked(api.jevs.listYears).mockResolvedValue([2091, 2020]);
+    renderList("/jevs?year=2018&month=1");
+
+    expect(await yearOptions()).toEqual([2091, new Date().getFullYear(), 2020, 2018]);
+  });
+
+  it("offers the current and selected years while the years load", async () => {
+    vi.mocked(api.jevs.listYears).mockReturnValue(new Promise(() => {}));
+    renderList("/jevs?year=2018&month=1");
+
+    expect(await yearOptions()).toEqual([new Date().getFullYear(), 2018]);
+  });
+
+  it("offers the current and selected years, and keeps the list, when the years fail to load", async () => {
+    vi.mocked(api.jevs.listYears).mockRejectedValue(new Error("down"));
+    renderList("/jevs?year=2018&month=1");
+
+    expect(await yearOptions()).toEqual([new Date().getFullYear(), 2018]);
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("names the period when it has no JEVs", async () => {

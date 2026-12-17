@@ -18,6 +18,12 @@ export const jevQueries = {
       queryFn: () => api.jevs.listByMonth(input),
       placeholderData: keepPreviousData,
     }),
+  /** The years that have JEVs. */
+  years: () =>
+    queryOptions({
+      queryKey: [...jevQueries.all, "years"],
+      queryFn: () => api.jevs.listYears(),
+    }),
   detail: (id: string) =>
     queryOptions({
       queryKey: [...jevQueries.details, id],

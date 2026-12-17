@@ -54,6 +54,7 @@ export function JevCreatePage() {
       Promise.all([
         queryClient.resetQueries({ queryKey: jevQueries.lists }),
         queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
+        queryClient.invalidateQueries({ queryKey: jevQueries.years().queryKey }),
       ]),
   });
 

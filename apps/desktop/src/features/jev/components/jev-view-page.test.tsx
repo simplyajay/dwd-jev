@@ -1,15 +1,22 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
 import { SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
+import { jevQueries } from "../api/jev-queries";
 import { JevListSearchSchema } from "../jev-list-search";
 import { JevListPage } from "./jev-list-page";
 import { JevViewPage } from "./jev-view-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { jevs: { get: vi.fn(), delete: vi.fn(), listByMonth: vi.fn() } } };
+  return {
+    ...actual,
+    api: {
+      jevs: { get: vi.fn(), delete: vi.fn(), listByMonth: vi.fn(), listYears: vi.fn() },
+    },
+  };
 });
 
 function renderViewPage() {
@@ -30,6 +37,7 @@ const shownValue = (label: string) =>
 beforeEach(() => {
   vi.mocked(api.jevs.get).mockReset().mockResolvedValue(SAVED_JEV);
   vi.mocked(api.jevs.delete).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.jevs.listYears).mockReset().mockResolvedValue([2026]);
 });
 
 describe("JevViewPage", () => {
@@ -71,7 +79,8 @@ describe("JevViewPage", () => {
     expect(await screen.findByText(`Editing ${SAVED_JEV.id}`)).toBeInTheDocument();
   });
 
-  it("deletes after the password and returns to the list", async () => {
+  it("deletes after the password, reloads the years and returns to the list", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     const user = userEvent.setup();
     renderViewPage();
 
@@ -84,6 +93,7 @@ describe("JevViewPage", () => {
     expect(api.jevs.delete).toHaveBeenCalledWith(SAVED_JEV.id, {
       password: "claude-test-password-1",
     });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: jevQueries.years().queryKey });
   });
 
   it("returns to a list that loads afresh, never showing the deleted JEV", async () => {

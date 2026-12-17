@@ -1,4 +1,4 @@
-import { JevListItemSchema, JevRevisionSchema, JevSchema } from "@dwd-jev/shared";
+import { JevListItemSchema, JevRevisionSchema, JevSchema, JevYearsSchema } from "@dwd-jev/shared";
 import { request } from "./http";
 import { paginatedSchema } from "./schemas";
 import type { Api } from "./types";
@@ -11,6 +11,8 @@ export const jevsApi: Api["jevs"] = {
       body: input,
       schema: paginatedSchema(JevListItemSchema),
     }),
+
+  listYears: () => request({ method: "GET", path: "/api/jev/years", schema: JevYearsSchema }),
 
   get: (id, { includeDeleted = false } = {}) =>
     request({

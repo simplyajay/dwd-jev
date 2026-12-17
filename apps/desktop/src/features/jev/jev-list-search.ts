@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { createRememberedSearch } from "@/lib/remembered-search";
 
-/** Until the backend lists the years that have JEVs. */
-export const JEV_YEARS = [2026, 2025, 2024, 2023] as const;
-
 /** The list's URL state; missing values fall back to the current month and page 1. */
 export const JevListSearchSchema = z.object({
   year: z.number().int().optional().catch(undefined),
@@ -19,6 +16,11 @@ export function resolveJevListSearch(search: JevListSearch, today = new Date()) 
     month: search.month ?? today.getMonth() + 1,
     page: search.page ?? 1,
   };
+}
+
+/** The years that have JEVs plus the current and selected ones, newest first. */
+export function jevYearOptions(yearsWithJevs: number[], selected: number, today = new Date()) {
+  return [...new Set([...yearsWithJevs, today.getFullYear(), selected])].sort((a, b) => b - a);
 }
 
 // For the sidebar link and Back to list.
