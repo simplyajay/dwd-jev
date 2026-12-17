@@ -26,6 +26,7 @@ import {
   type ImportAccount,
   type ImportFileResult,
   importRows,
+  isRowError,
   readImportFile,
   withFileRow,
 } from "../import/import-file";
@@ -216,7 +217,7 @@ function ConfirmStep({
     } catch (error) {
       if (error instanceof ApiError && error.field === "password") {
         form.setError("password", { message: error.message });
-      } else if (error instanceof ApiError && error.status === 409) {
+      } else if (error instanceof ApiError && error.status === 409 && !isRowError(error.message)) {
         setSubmitError("The chart changed during the import. Please try again.");
       } else if (error instanceof ApiError && error.status === 413) {
         setSubmitError("This file is too large to import at once. Split it into smaller files.");

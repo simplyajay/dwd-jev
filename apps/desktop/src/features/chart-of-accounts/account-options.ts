@@ -11,8 +11,8 @@ export function accountOptions(active: ChartOfAccounts[]): AccountOption[] {
 }
 
 const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
-// Codes match with or without their hyphens.
-const bareCode = (text: string) => text.replaceAll("-", "").trim();
+// Codes match with or without their hyphens, in any letter case.
+const bareCode = (text: string) => text.replaceAll("-", "").trim().toLowerCase();
 
 /** Accounts whose code or name contains the text, keeping their order (the chart page skips GSO). */
 export function searchChart<T extends Pick<ChartOfAccounts, "id" | "accountCode" | "accountName">>(

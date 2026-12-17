@@ -25,6 +25,18 @@ describe("matchAccounts", () => {
     expect(codes("1-01-01-010")).toEqual(["10101010"]);
   });
 
+  it("finds codes with letters, in either case", () => {
+    const options = accountOptions([
+      account("01", "40202090-99B", "Second"),
+      account("02", "40202090-99A", "First"),
+    ]);
+    const found = (text: string) => matchAccounts(options, text).map((o) => o.accountCode);
+
+    expect(found("99a")).toEqual(["40202090-99A"]);
+    expect(found("40202090-99A")).toEqual(["40202090-99A"]);
+    expect(found("4020209099b")).toEqual(["40202090-99B"]);
+  });
+
   it("finds names by any of their words, in any order and case", () => {
     expect(codes("bank CASH")).toEqual(["1-01-02-020"]);
   });
@@ -42,5 +54,21 @@ describe("accountOptions", () => {
     ]);
 
     expect(options.map((option) => option.accountCode)).toEqual(["10101010", "50101010"]);
+  });
+
+  it("puts a code before the same code with a letter suffix, then goes by letter", () => {
+    const options = accountOptions([
+      account("01", "40202090-99B", "B"),
+      account("02", "40202090-99A", "A"),
+      account("03", "40202090-99", "None"),
+      account("04", "40202090", "Parent"),
+    ]);
+
+    expect(options.map((option) => option.accountCode)).toEqual([
+      "40202090",
+      "40202090-99",
+      "40202090-99A",
+      "40202090-99B",
+    ]);
   });
 });

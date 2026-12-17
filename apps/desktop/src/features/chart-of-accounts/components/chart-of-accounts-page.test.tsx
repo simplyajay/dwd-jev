@@ -238,6 +238,24 @@ describe("changing the chart", () => {
     expect(await within(dialog).findByText("The chart changed. Please try again.")).toBeVisible();
   });
 
+  it("shows a taken GSO under the GSO field", async () => {
+    vi.mocked(api.chartOfAccounts.update).mockRejectedValueOnce(
+      new ApiError(409, "GSO belongs to an inactive account.", "gso"),
+    );
+    const user = await renderAsAdmin();
+
+    await user.click(actions("4-01"));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit account" });
+    const gso = within(dialog).getByLabelText(/GSO code/);
+    await user.type(gso, "a");
+    await user.type(within(dialog).getByLabelText("Your password"), PASSWORD);
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(await within(dialog).findByText("GSO belongs to an inactive account.")).toBeVisible();
+    expect(gso).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("edits an account from its current values, GSO included", async () => {
     const user = await renderAsAdmin();
 
@@ -393,5 +411,25 @@ describe("importing", () => {
     await user.click(within(dialog).getByRole("button", { name: "Import 3 accounts" }));
 
     expect(await within(dialog).findByText("Row 3: Please enter account name.")).toBeVisible();
+  });
+
+  it("names the row whose GSO is taken, and only calls other conflicts a changed chart", async () => {
+    vi.mocked(api.chartOfAccounts.import)
+      .mockRejectedValueOnce(new ApiError(409, "Row 2: GSO GSO-7 is already used by account 1-01."))
+      .mockRejectedValueOnce(new ApiError(409, "Conflict."));
+    const { user, dialog, choose } = await openImport();
+
+    await choose(GOOD);
+    await user.type(await within(dialog).findByLabelText("Your password"), PASSWORD);
+    const submit = within(dialog).getByRole("button", { name: "Import 3 accounts" });
+    await user.click(submit);
+    expect(
+      await within(dialog).findByText("Row 3: GSO GSO-7 is already used by account 1-01."),
+    ).toBeVisible();
+
+    await user.click(submit);
+    expect(
+      await within(dialog).findByText("The chart changed during the import. Please try again."),
+    ).toBeVisible();
   });
 });

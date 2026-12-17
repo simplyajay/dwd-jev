@@ -70,10 +70,44 @@ describe("checkImportRows", () => {
         { fileRow: 3, message: "Please enter account code." },
         {
           fileRow: 4,
-          message: "Account code must start with 1 to 5 and contain only digits and hyphens.",
+          message:
+            "Account code must start with 1 to 5 and contain only letters, digits and single hyphens.",
         },
         { fileRow: 5, message: "Please enter account name." },
         { fileRow: 6, message: "Account code 10101010 is already in row 2." },
+      ],
+    });
+  });
+
+  it("uppercases codes and GSOs, as the server saves them", () => {
+    const result = checkImportRows([
+      [...HEADINGS, "GSO"],
+      ["40202090-99a", "Other Income", "gso-7b"],
+    ]);
+
+    expect(result).toEqual({
+      kind: "ready",
+      accounts: [
+        { fileRow: 2, accountCode: "40202090-99A", accountName: "Other Income", gso: "GSO-7B" },
+      ],
+    });
+  });
+
+  it("finds a repeated code or GSO in any letter case, but allows blank GSOs", () => {
+    const result = checkImportRows([
+      [...HEADINGS, "GSO"],
+      ["1-99A", "First", "gso-1"],
+      ["1-99a", "Same code", ""],
+      ["1-99B", "Same GSO", "GSO-1"],
+      ["1-99C", "No GSO", ""],
+      ["1-99D", "No GSO either", ""],
+    ]);
+
+    expect(result).toEqual({
+      kind: "problems",
+      problems: [
+        { fileRow: 3, message: "Account code 1-99A is already in row 2." },
+        { fileRow: 4, message: "GSO GSO-1 is already in row 2." },
       ],
     });
   });

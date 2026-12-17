@@ -93,6 +93,7 @@ export function checkImportRows(rows: string[][]): ImportFileResult {
   const accounts: ImportAccount[] = [];
   const problems: RowProblem[] = [];
   const rowByCode = new Map<string, number>();
+  const rowByGso = new Map<string, number>();
   rows.slice(headingIndex + 1).forEach((row, index) => {
     const fileRow = headingIndex + index + 2;
     const cell = (column: number) => (column === -1 ? "" : (row[column] ?? "").trim());
@@ -109,16 +110,23 @@ export function checkImportRows(rows: string[][]): ImportFileResult {
       problems.push({ fileRow, message });
       return;
     }
-    const firstRow = rowByCode.get(account.accountCode);
-    if (firstRow !== undefined) {
-      problems.push({
-        fileRow,
-        message: `Account code ${account.accountCode} is already in row ${firstRow}.`,
-      });
+    // As the server saves them: uppercase, so letter case doesn't hide a repeat.
+    const { accountCode, accountName } = parsed.data;
+    const gso = parsed.data.gso ?? "";
+    const codeRow = rowByCode.get(accountCode);
+    if (codeRow !== undefined) {
+      const message = `Account code ${accountCode} is already in row ${codeRow}.`;
+      problems.push({ fileRow, message });
       return;
     }
-    rowByCode.set(account.accountCode, fileRow);
-    accounts.push({ fileRow, ...account });
+    rowByCode.set(accountCode, fileRow);
+    const gsoRow = gso ? rowByGso.get(gso) : undefined;
+    if (gsoRow !== undefined) {
+      problems.push({ fileRow, message: `GSO ${gso} is already in row ${gsoRow}.` });
+      return;
+    }
+    if (gso) rowByGso.set(gso, fileRow);
+    accounts.push({ fileRow, accountCode, accountName, gso });
   });
 
   if (problems.length > 0) return { kind: "problems", problems };
@@ -149,9 +157,14 @@ export function importRows(accounts: ImportAccount[]): ImportChartOfAccountsRow[
   }));
 }
 
+const SERVER_ROW = /^Row (\d+):/;
+
+/** Whether the server's message is about one row, e.g. a GSO another account has. */
+export const isRowError = (message: string) => SERVER_ROW.test(message);
+
 /** The server numbers rows from the first account sent; this puts the file's row number back. */
 export function withFileRow(message: string, accounts: ImportAccount[]): string {
-  return message.replace(/^Row (\d+):/, (text, row: string) => {
+  return message.replace(SERVER_ROW, (text, row: string) => {
     const account = accounts[Number(row) - 1];
     return account ? `Row ${account.fileRow}:` : text;
   });
