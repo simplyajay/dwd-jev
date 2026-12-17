@@ -19,6 +19,8 @@ const strictQuery = <T extends z.ZodRawShape>(shape: T) =>
         : undefined,
   });
 
+export const EmptyQuerySchema = strictQuery({});
+
 export const IncludeDeletedQuerySchema = strictQuery({
   includeDeleted: queryFlag("includeDeleted"),
 });

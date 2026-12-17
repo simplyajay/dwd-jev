@@ -43,6 +43,11 @@ export const deleteJev = asyncHandler<Request<{ id: string }, any, ConfirmPasswo
   },
 );
 
+export const getJevYears = asyncHandler(async (_req, res) => {
+  const years = await jevService.getJevYears();
+  res.success(years, 200);
+});
+
 export const getJevsByMonth = asyncHandler<Request<any, any, JevByMonthInput>>(
   async (req, res) => {
     const { year, month, page, pageSize } = req.body;

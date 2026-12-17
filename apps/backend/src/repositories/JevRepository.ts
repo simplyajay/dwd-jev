@@ -122,6 +122,7 @@ export interface IJevRepository {
     pagination: Pagination,
     searchKeyword?: string,
   ): Promise<{ items: JevListItemRow[]; total: number }>;
+  findYears(): Promise<number[]>;
   // Locks the active row until tx ends; false if missing or deleted.
   lockActive(id: string, tx: Tx): Promise<boolean>;
   // update and softDelete expect the caller to hold lockActive's lock.
@@ -200,6 +201,16 @@ export class PrismaJevRepository implements IJevRepository {
     ]);
 
     return { items, total };
+  }
+
+  async findYears(): Promise<number[]> {
+    const rows = await prisma.$queryRaw<{ year: number }[]>`
+      SELECT DISTINCT EXTRACT(YEAR FROM jev_date)::int AS year
+      FROM journal_entry_voucher
+      WHERE deleted_at IS NULL
+      ORDER BY year DESC
+    `;
+    return rows.map((row) => row.year);
   }
 
   async lockActive(id: string, tx: Tx): Promise<boolean> {

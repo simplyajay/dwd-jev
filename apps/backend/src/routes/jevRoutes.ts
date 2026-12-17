@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   ConfirmPasswordInputSchema,
   CreateJevInputSchema,
+  EmptyQuerySchema,
   JevByDateRangeInputSchema,
   JevByIdQuerySchema,
   JevByMonthInputSchema,
@@ -14,6 +15,7 @@ import {
   getJevRevision,
   getJevsByDateRange,
   getJevsByMonth,
+  getJevYears,
   updateJev,
 } from "../controllers/jevController.js";
 import { authenticate } from "../middleware/authenticate.js";
@@ -52,6 +54,7 @@ jevRouter.post(
 );
 
 jevRouter.post("/new", validateBody(CreateJevInputSchema), createJev);
+jevRouter.get("/years", validateQuery(EmptyQuerySchema), getJevYears);
 jevRouter.get("/revisions/:id", validateParams(IdParamSchema), getJevRevision);
 jevRouter.get(
   "/:id",

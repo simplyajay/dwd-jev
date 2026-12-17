@@ -236,6 +236,10 @@ export class JevService {
     });
   }
 
+  getJevYears(): Promise<number[]> {
+    return this.jevRepository.findYears();
+  }
+
   async getJevsByMonth(
     year: number,
     month: number,

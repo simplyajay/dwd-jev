@@ -33,6 +33,10 @@ export type JevByDateRangeInput = z.infer<typeof JevByDateRangeInputSchema>;
 export const JevByIdQuerySchema = IncludeDeletedQuerySchema;
 export type JevByIdQuery = z.infer<typeof JevByIdQuerySchema>;
 
+// Years that have active JEVs, newest first.
+export const JevYearsSchema = z.array(z.number().int());
+export type JevYears = z.infer<typeof JevYearsSchema>;
+
 export const JevUserRefSchema = UserRefWithPositionSchema;
 export type JevUserRef = z.infer<typeof JevUserRefSchema>;
 
