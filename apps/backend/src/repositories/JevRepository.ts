@@ -65,6 +65,17 @@ const JEV_UNIQUE_FIELDS: UniqueFieldMap = {
   },
 };
 
+// The year index's message names the JEV's year.
+const jevUniqueFields = (data: CreateJevInput): UniqueFieldMap => ({
+  ...JEV_UNIQUE_FIELDS,
+  isBeginningBalance: {
+    label: "Beginning balance",
+    // Prisma reports this expression index by its expression.
+    targets: ["jev_beginning_balance_year_active_key", "EXTRACT(year FROM jev_date)"],
+    message: `There is already a beginning-balance JEV for ${data.jevDate.getUTCFullYear()}.`,
+  },
+});
+
 type ValidatedAccountingEntry = CreateJevInput["accountingEntries"][number];
 
 // Optional in the schema only because superRefine enforces them; always
@@ -112,6 +123,7 @@ const buildJevScalarData = (data: CreateJevInput) => ({
   checkDate: "checkDate" in data ? data.checkDate : null,
   payeeName: ("payeeName" in data ? data.payeeName : null) ?? null,
   description: data.description,
+  isBeginningBalance: data.isBeginningBalance ?? false,
 });
 
 export interface IJevRepository {
@@ -137,7 +149,7 @@ export interface IJevRepository {
 
 export class PrismaJevRepository implements IJevRepository {
   create(data: CreateJevInput, createdBy: string, tx: Tx): Promise<JevWithRelations> {
-    return withUniqueConflict(JEV_UNIQUE_FIELDS, () =>
+    return withUniqueConflict(jevUniqueFields(data), () =>
       tx.jev.create({
         data: {
           ...buildJevScalarData(data),
@@ -228,7 +240,7 @@ export class PrismaJevRepository implements IJevRepository {
     updatedBy: string,
     tx: Tx,
   ): Promise<JevWithRelations> {
-    return withUniqueConflict(JEV_UNIQUE_FIELDS, async () => {
+    return withUniqueConflict(jevUniqueFields(data), async () => {
       // Cascades to explanations via the FK's onDelete: Cascade.
       await tx.accountingEntry.deleteMany({ where: { jevId: id } });
       await tx.supportingDocument.deleteMany({ where: { jevId: id } });

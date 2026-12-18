@@ -1,14 +1,21 @@
 // Checks that the hand-written partial unique indexes on JEV document numbers
-// still exist. schema.prisma can't express them (they only apply where
-// deleted_at IS NULL), so a migration could drop them without any error and
-// duplicate numbers would then be accepted. Run after every migration.
+// and the beginning-balance year still exist. schema.prisma can't express them
+// (they only apply to active rows), so a migration could drop them without any
+// error and duplicates would then be accepted. Run after every migration.
 import { prisma } from "../src/lib/prisma.js";
 
+const ACTIVE = "WHERE (deleted_at IS NULL)";
+
 const EXPECTED = [
-  { name: "jev_jev_number_active_key", column: "jev_number" },
-  { name: "jev_dv_number_active_key", column: "dv_number" },
-  { name: "jev_ada_number_active_key", column: "ada_number" },
-  { name: "jev_check_number_active_key", column: "check_number" },
+  { name: "jev_jev_number_active_key", column: "jev_number", where: ACTIVE },
+  { name: "jev_dv_number_active_key", column: "dv_number", where: ACTIVE },
+  { name: "jev_ada_number_active_key", column: "ada_number", where: ACTIVE },
+  { name: "jev_check_number_active_key", column: "check_number", where: ACTIVE },
+  {
+    name: "jev_beginning_balance_year_active_key",
+    column: "EXTRACT(year FROM jev_date)",
+    where: "WHERE (is_beginning_balance AND (deleted_at IS NULL))",
+  },
 ];
 
 const main = async () => {
@@ -18,14 +25,14 @@ const main = async () => {
   `;
   const found = new Map(rows.map((row) => [row.indexname, row.indexdef]));
 
-  const problems = EXPECTED.flatMap(({ name, column }) => {
+  const problems = EXPECTED.flatMap(({ name, column, where }) => {
     const def = found.get(name);
     if (!def) return [`${name} is missing`];
 
     const isPartialUnique =
       def.startsWith("CREATE UNIQUE INDEX") &&
       def.includes(`(${column})`) &&
-      def.includes("WHERE (deleted_at IS NULL)");
+      def.includes(where);
     return isPartialUnique ? [] : [`${name} has an unexpected definition: ${def}`];
   });
 

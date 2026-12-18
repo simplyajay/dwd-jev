@@ -53,6 +53,7 @@ export const JevSchema = z.object({
   checkDate: z.iso.date().nullable(),
   payeeName: z.string().nullable(),
   description: z.string(),
+  isBeginningBalance: z.boolean(),
   createdAt: z.coerce.date(),
   createdBy: JevUserRefSchema,
   lastUpdatedAt: z.coerce.date(),
@@ -107,6 +108,10 @@ const JevBaseSchema = z.object({
     .array(CreateAccountingEntryInputSchema)
     .min(MIN_ACCOUNT_ROWS, `Enter at least ${MIN_ACCOUNT_ROWS} accounts`),
   description: z.string().nonempty("Please enter description."),
+  // Optional so clients that don't send it keep working; missing means false.
+  isBeginningBalance: z
+    .boolean({ error: "isBeginningBalance must be true or false." })
+    .optional(),
 });
 
 const CkdjJevSchema = JevBaseSchema.extend({
@@ -152,6 +157,14 @@ export const CreateJevInputSchema = z
     { error: "Select Journal" },
   )
   .superRefine((data, ctx) => {
+    if (data.isBeginningBalance && data.journalType !== "gj") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["isBeginningBalance"],
+        message: "Only a General Journal JEV can be a beginning balance.",
+      });
+    }
+
     const totalsCents = data.accountingEntries.reduce(
       (acc, entry) => ({
         debit: acc.debit + (entry.entryType === "debit" ? toCents(entry.amount ?? 0) : 0),

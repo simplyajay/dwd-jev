@@ -127,27 +127,29 @@ model RateLimit {
 }
 
 // jev/dv/ada/check numbers are unique among non-deleted rows only, via
-// raw-SQL partial indexes (add_jev_unique_document_numbers).
+// raw-SQL partial indexes (add_jev_unique_document_numbers). Likewise one
+// beginning-balance JEV per year (add_jev_beginning_balance).
 // Run `pnpm check:indexes` after every migration to confirm they still exist.
 model Jev {
-  id            String      @id @default(uuid()) @db.Uuid
-  journalType   JournalType @map("journal_type")
-  jevNumber     String      @map("jev_number")
-  jevDate       DateTime    @map("jev_date") @db.Date
-  dvNumber      String?     @map("dv_number")
-  dvDate        DateTime?   @map("dv_date") @db.Date
-  adaNumber     String?     @map("ada_number")
-  adaDate       DateTime?   @map("ada_date") @db.Date
-  checkNumber   String?     @map("check_number")
-  checkDate     DateTime?   @map("check_date") @db.Date
-  payeeName     String?     @map("payee_name")
-  description   String
-  createdAt     DateTime    @default(now()) @map("created_at")
-  createdBy     String      @map("created_by") @db.Uuid
-  lastUpdatedAt DateTime    @default(now()) @updatedAt @map("last_updated_at")
-  lastUpdatedBy String      @map("last_updated_by") @db.Uuid
-  deletedAt     DateTime?   @map("deleted_at")
-  deletedBy     String?     @map("deleted_by") @db.Uuid
+  id                 String      @id @default(uuid()) @db.Uuid
+  journalType        JournalType @map("journal_type")
+  jevNumber          String      @map("jev_number")
+  jevDate            DateTime    @map("jev_date") @db.Date
+  dvNumber           String?     @map("dv_number")
+  dvDate             DateTime?   @map("dv_date") @db.Date
+  adaNumber          String?     @map("ada_number")
+  adaDate            DateTime?   @map("ada_date") @db.Date
+  checkNumber        String?     @map("check_number")
+  checkDate          DateTime?   @map("check_date") @db.Date
+  payeeName          String?     @map("payee_name")
+  description        String
+  isBeginningBalance Boolean     @default(false) @map("is_beginning_balance")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  createdBy          String      @map("created_by") @db.Uuid
+  lastUpdatedAt      DateTime    @default(now()) @updatedAt @map("last_updated_at")
+  lastUpdatedBy      String      @map("last_updated_by") @db.Uuid
+  deletedAt          DateTime?   @map("deleted_at")
+  deletedBy          String?     @map("deleted_by") @db.Uuid
 
   createdByUser     User  @relation("JevCreatedBy", fields: [createdBy], references: [id])
   lastUpdatedByUser User  @relation("JevLastUpdatedBy", fields: [lastUpdatedBy], references: [id])
@@ -157,6 +159,7 @@ model Jev {
   supportingDocuments SupportingDocument[]
   revisions           JevRevision[]
 
+  @@index([jevDate])
   @@map("journal_entry_voucher")
 }
 
@@ -188,6 +191,7 @@ model AccountingEntry {
   explanations    Explanation[]
 
   @@index([chartOfAccountsId])
+  @@index([jevId])
   @@map("accounting_entries")
 }
 
@@ -202,6 +206,7 @@ model SupportingDocument {
 
   jev Jev @relation(fields: [jevId], references: [id], onDelete: Cascade)
 
+  @@index([jevId])
   @@map("supporting_documents")
 }
 
@@ -215,6 +220,7 @@ model Explanation {
 
   accountingEntry AccountingEntry @relation(fields: [accountingEntryId], references: [id], onDelete: Cascade)
 
+  @@index([accountingEntryId])
   @@map("explanations")
 }
 

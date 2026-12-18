@@ -61,7 +61,13 @@ const toJevSnapshot = ({
   ...snapshot
 }: Jev): JevSnapshot => snapshot;
 
-// The snapshots were written from toJevSnapshot, so they're already in this shape.
+// The snapshots were written from toJevSnapshot; those saved before the
+// beginning-balance flag existed lack it.
+const toStoredSnapshot = (data: unknown): JevSnapshot => {
+  const snapshot = data as JevSnapshot;
+  return { ...snapshot, isBeginningBalance: snapshot.isBeginningBalance ?? false };
+};
+
 const formatJevRevision = ({
   updatedByUser,
   beforeData,
@@ -69,8 +75,8 @@ const formatJevRevision = ({
   ...revision
 }: JevRevisionRow): JevRevision => ({
   ...revision,
-  beforeData: beforeData as unknown as JevSnapshot | null,
-  afterData: afterData as unknown as JevSnapshot,
+  beforeData: beforeData === null ? null : toStoredSnapshot(beforeData),
+  afterData: toStoredSnapshot(afterData),
   updatedBy: toUserRefWithPosition(updatedByUser),
 });
 

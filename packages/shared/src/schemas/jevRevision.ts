@@ -10,6 +10,9 @@ export const JevSnapshotSchema = JevSchema.omit({
   lastUpdatedBy: true,
   deletedAt: true,
   deletedBy: true,
+}).extend({
+  // Missing from snapshots saved before the flag existed.
+  isBeginningBalance: z.boolean().default(false),
 });
 export type JevSnapshot = z.infer<typeof JevSnapshotSchema>;
 

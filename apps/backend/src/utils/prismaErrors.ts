@@ -2,8 +2,12 @@ import { Prisma } from "@prisma/client";
 import { ConflictError } from "../errors/AppError.js";
 
 // Keyed by Prisma field name (returned as details.field); `targets` lists
-// other constraint names Postgres may report.
-export type UniqueFieldMap = Record<string, { label: string; targets?: string[] }>;
+// other constraint names Postgres may report. `message` replaces the default
+// "<label> is already in use."
+export type UniqueFieldMap = Record<
+  string,
+  { label: string; targets?: string[]; message?: string }
+>;
 
 const isRecordNotFound = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
@@ -30,9 +34,9 @@ export const toConflictError = (
   const target = error.meta?.target;
   const reported: unknown[] = Array.isArray(target) ? target : [target];
 
-  for (const [field, { label, targets = [] }] of Object.entries(fields)) {
+  for (const [field, { label, targets = [], message }] of Object.entries(fields)) {
     if ([field, ...targets].some((name) => reported.includes(name))) {
-      return new ConflictError(`${label} is already in use.`, field);
+      return new ConflictError(message ?? `${label} is already in use.`, field);
     }
   }
 

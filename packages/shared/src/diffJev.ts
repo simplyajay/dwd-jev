@@ -21,6 +21,7 @@ const JEV_SCALAR_FIELDS = [
   "checkDate",
   "payeeName",
   "description",
+  "isBeginningBalance",
 ] as const satisfies readonly (keyof JevSnapshot)[];
 
 // Bookkeeping only, so reordering rows doesn't count as a change.
