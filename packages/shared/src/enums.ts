@@ -20,6 +20,15 @@ export const JOURNAL_TYPE_LABELS: Record<JournalType, string> = {
   msij: "Materials and Supplies Issuance Journal",
 };
 
+// Short codes as printed in ledger references, e.g. "CkDJ 05".
+export const JOURNAL_TYPE_CODES: Record<JournalType, string> = {
+  crj: "CRJ",
+  cdj: "CDJ",
+  gj: "GJ",
+  ckdj: "CkDJ",
+  msij: "MSIJ",
+};
+
 export const DocumentCodeSchema = z.enum(["po", "bur", "or", "inv", "ar", "rcd", "ris", "lr"]);
 export type DocumentCode = z.infer<typeof DocumentCodeSchema>;
 

@@ -29,7 +29,7 @@ import type { UserService } from "./UserService.js";
 import { toUserRefWithPosition } from "../utils/userRef.js";
 
 // Codes are validated on write, so this only fails on rows written outside the API.
-const accountTypeOf = (accountCode: string): AccountType => {
+export const accountTypeOf = (accountCode: string): AccountType => {
   const accountType = accountTypeFromCode(accountCode);
   if (!accountType) throw new Error(`Account code ${accountCode} has no account type.`);
   return accountType;

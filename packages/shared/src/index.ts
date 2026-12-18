@@ -10,4 +10,5 @@ export * from "./schemas/amount.js";
 export * from "./schemas/supportingDocument.js";
 export * from "./schemas/explanation.js";
 export * from "./schemas/auditLog.js";
+export * from "./schemas/ledger.js";
 export * from "./diffJev.js";

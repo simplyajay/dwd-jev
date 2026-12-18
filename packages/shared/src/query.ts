@@ -11,7 +11,7 @@ const queryFlag = (name: string) =>
     .default(false);
 
 // Strict, so a mistyped name fails instead of being ignored.
-const strictQuery = <T extends z.ZodRawShape>(shape: T) =>
+export const strictQuery = <T extends z.ZodRawShape>(shape: T) =>
   z.strictObject(shape, {
     error: (issue) =>
       issue.code === "unrecognized_keys"

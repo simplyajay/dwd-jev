@@ -7,12 +7,14 @@ import { PrismaChartOfAccountsImportRepository } from "./repositories/ChartOfAcc
 import { PrismaChartOfAccountsRevisionRepository } from "./repositories/ChartOfAccountsRevisionRepository.js";
 import { PrismaRefreshTokenRepository } from "./repositories/RefreshTokenRepository.js";
 import { PrismaRateLimitRepository } from "./repositories/RateLimitRepository.js";
+import { PrismaLedgerRepository } from "./repositories/LedgerRepository.js";
 import { UserService } from "./services/UserService.js";
 import { RefreshTokenService } from "./services/RefreshTokenService.js";
 import { AuthService } from "./services/AuthService.js";
 import { JevService } from "./services/JevService.js";
 import { AuditLogService } from "./services/AuditLogService.js";
 import { ChartOfAccountsService } from "./services/ChartOfAccountsService.js";
+import { LedgerService } from "./services/LedgerService.js";
 
 export const userRepository = new PrismaUserRepository();
 const jevRepository = new PrismaJevRepository();
@@ -23,6 +25,7 @@ const chartOfAccountsRevisionRepository = new PrismaChartOfAccountsRevisionRepos
 const chartOfAccountsImportRepository = new PrismaChartOfAccountsImportRepository();
 const refreshTokenRepository = new PrismaRefreshTokenRepository();
 export const rateLimitRepository = new PrismaRateLimitRepository();
+const ledgerRepository = new PrismaLedgerRepository();
 
 export const refreshTokenService = new RefreshTokenService(
   userRepository,
@@ -48,4 +51,8 @@ export const chartOfAccountsService = new ChartOfAccountsService(
   chartOfAccountsImportRepository,
   auditLogRepository,
   userService,
+);
+export const ledgerService = new LedgerService(
+  ledgerRepository,
+  chartOfAccountsRepository,
 );
