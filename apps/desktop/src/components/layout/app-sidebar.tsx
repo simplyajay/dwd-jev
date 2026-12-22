@@ -7,6 +7,7 @@ import {
   ListTreeIcon,
   LogOutIcon,
   type LucideIcon,
+  NotebookTabsIcon,
   PanelLeftCloseIcon,
   ScaleIcon,
   SettingsIcon,
@@ -36,6 +37,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRememberedAuditLogSearch } from "@/features/audit-log/audit-log-search";
 import { useAuth, useCurrentUser } from "@/features/auth/auth-context";
+import { useRememberedGeneralLedgerSearch } from "@/features/general-ledger/general-ledger-search";
 import { useRememberedJevListSearch } from "@/features/jev/jev-list-search";
 import { useSettingsDialog } from "@/features/settings/use-settings-dialog";
 import { initials } from "@/features/users/user-labels";
@@ -43,13 +45,20 @@ import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
-  to: "/jevs" | "/journals" | "/trial-balance" | "/chart-of-accounts" | "/audit-logs";
+  to:
+    | "/jevs"
+    | "/journals"
+    | "/general-ledger"
+    | "/trial-balance"
+    | "/chart-of-accounts"
+    | "/audit-logs";
   icon: LucideIcon;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Journal Entry Vouchers", to: "/jevs", icon: FileTextIcon },
   { label: "Journals", to: "/journals", icon: BookOpenIcon },
+  { label: "General Ledger", to: "/general-ledger", icon: NotebookTabsIcon },
   { label: "Trial Balance", to: "/trial-balance", icon: ScaleIcon },
   { label: "Chart of Accounts", to: "/chart-of-accounts", icon: ListTreeIcon },
   { label: "Audit Log", to: "/audit-logs", icon: HistoryIcon },
@@ -140,6 +149,7 @@ function MainNav() {
   // Lists reopen as they were left.
   const rememberedSearch = {
     "/jevs": useRememberedJevListSearch(),
+    "/general-ledger": useRememberedGeneralLedgerSearch(),
     "/audit-logs": useRememberedAuditLogSearch(),
   };
 
@@ -155,7 +165,11 @@ function MainNav() {
           >
             <Link
               to={to}
-              search={to === "/jevs" || to === "/audit-logs" ? rememberedSearch[to] : {}}
+              search={
+                to === "/jevs" || to === "/general-ledger" || to === "/audit-logs"
+                  ? rememberedSearch[to]
+                  : {}
+              }
               disabled={!!matchRoute({ to, includeSearch: false })}
             >
               <Icon />

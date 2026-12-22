@@ -52,6 +52,7 @@ const CREATED: Jev = {
   checkDate: null,
   payeeName: null,
   description: "Claude test entry",
+  isBeginningBalance: false,
   createdAt: new Date(),
   createdBy: CLAUDE,
   lastUpdatedAt: new Date(),
@@ -188,6 +189,7 @@ describe("JevCreatePage", () => {
       jevNumber: "claude-test-jev-1",
       jevDate: PICKED_DATE,
       description: "Claude test entry",
+      isBeginningBalance: false,
       accountingEntries: [
         {
           chartOfAccountsId: CASH.id,
@@ -381,6 +383,55 @@ describe("JevCreatePage", () => {
     expect(screen.getByRole("button", { name: "Add account" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Back to list" })).toHaveAttribute(
       "aria-disabled",
+      "true",
+    );
+  });
+
+  it("offers Beginning balance for a General Journal only, and sends it", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[CKDJ] Check Disbursement Journal");
+    expect(screen.queryByRole("checkbox", { name: "Beginning balance" })).not.toBeInTheDocument();
+    await fillBalancedGeneralJournal(user);
+
+    await user.click(screen.getByRole("checkbox", { name: "Beginning balance" }));
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    await screen.findByRole("dialog", { name: "JEV created" });
+    expect(vi.mocked(api.jevs.create).mock.lastCall?.[0]).toMatchObject({
+      journalType: "gj",
+      isBeginningBalance: true,
+    });
+  });
+
+  it("clears Beginning balance when switching to another journal and back", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[GJ] General Journal");
+    await user.click(screen.getByRole("checkbox", { name: "Beginning balance" }));
+
+    await pickJournal(user, "[CRJ] Cash Receipts Journal");
+    await pickJournal(user, "[GJ] General Journal");
+
+    expect(screen.getByRole("checkbox", { name: "Beginning balance" })).not.toBeChecked();
+  });
+
+  it("shows a second beginning balance for the year under its checkbox", async () => {
+    vi.mocked(api.jevs.create).mockRejectedValue(
+      new ApiError(409, "There is already a beginning-balance JEV for 2026.", "isBeginningBalance"),
+    );
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillBalancedGeneralJournal(user);
+    await user.click(screen.getByRole("checkbox", { name: "Beginning balance" }));
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    expect(
+      await screen.findByText("There is already a beginning-balance JEV for 2026."),
+    ).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Beginning balance" })).toHaveAttribute(
+      "aria-invalid",
       "true",
     );
   });

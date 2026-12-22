@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { auditLogQueries } from "@/features/audit-log/api/audit-log-queries";
 import { chartOfAccountsQueries } from "@/features/chart-of-accounts/api/chart-of-accounts-queries";
+import { ledgerQueries } from "@/features/general-ledger/api/ledger-queries";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api, errorMessage, type JevBody } from "@/lib/api";
 import { jevQueries } from "../api/jev-queries";
@@ -55,6 +56,7 @@ export function JevCreatePage() {
         queryClient.resetQueries({ queryKey: jevQueries.lists }),
         queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
         queryClient.invalidateQueries({ queryKey: jevQueries.years().queryKey }),
+        queryClient.resetQueries({ queryKey: ledgerQueries.all }),
       ]),
   });
 

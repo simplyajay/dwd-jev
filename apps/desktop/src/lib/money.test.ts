@@ -1,9 +1,17 @@
-import { formatPesos, parsePesos } from "./money";
+import { formatBalanceCents, formatPesos, parsePesos } from "./money";
 
 describe("formatPesos", () => {
   it("groups thousands and shows centavos", () => {
     expect(formatPesos(5000.3)).toBe("5,000.30");
     expect(formatPesos(0)).toBe("0.00");
+  });
+});
+
+describe("formatBalanceCents", () => {
+  it("shows a balance on the other side in brackets", () => {
+    expect(formatBalanceCents(125000n)).toBe("1,250.00");
+    expect(formatBalanceCents(-125000n)).toBe("(1,250.00)");
+    expect(formatBalanceCents(0n)).toBe("0.00");
   });
 });
 

@@ -6,7 +6,14 @@ import { clearErrorsIfSet, dismissOn } from "@/components/form/dismiss-on";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -99,12 +106,15 @@ export function JevForm({
           <fieldset disabled={!journalType} className="grid min-w-0 grid-cols-3 gap-4">
             <DescriptionField form={form} className={hasPayee ? "col-span-2" : "col-span-3"} />
             {hasPayee && (
-              <TextField
-                label="Payee"
-                optional={journalType === "gj"}
-                error={errors.payeeName}
-                {...field("payeeName")}
-              />
+              <div className="flex min-w-0 flex-col gap-4">
+                <TextField
+                  label="Payee"
+                  optional={journalType === "gj"}
+                  error={errors.payeeName}
+                  {...field("payeeName")}
+                />
+                {journalType === "gj" && <BeginningBalanceField form={form} />}
+              </div>
             )}
           </fieldset>
         </JevSection>
@@ -241,6 +251,38 @@ function ReferencePair({
       />
       <DateField form={form} name={pair.date} label={`${pair.label} date`} />
     </>
+  );
+}
+
+function BeginningBalanceField({ form }: { form: UseFormReturn<JevFormValues> }) {
+  const id = useId();
+  const error = form.formState.errors.isBeginningBalance;
+
+  return (
+    <Controller
+      control={form.control}
+      name="isBeginningBalance"
+      render={({ field }) => (
+        <Field orientation="horizontal" data-invalid={!!error}>
+          <Checkbox
+            id={id}
+            ref={field.ref}
+            checked={field.value}
+            onCheckedChange={(checked) => field.onChange(checked === true)}
+            onBlur={field.onBlur}
+            onClick={() => clearErrorsIfSet(form, "isBeginningBalance")}
+            aria-invalid={!!error}
+          />
+          <FieldContent>
+            <FieldLabel htmlFor={id}>Beginning balance</FieldLabel>
+            <FieldDescription>
+              Opens the accounts' balances for its year. One per year.
+            </FieldDescription>
+            <FieldError errors={[error]} />
+          </FieldContent>
+        </Field>
+      )}
+    />
   );
 }
 

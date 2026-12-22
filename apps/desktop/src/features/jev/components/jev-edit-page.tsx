@@ -7,6 +7,7 @@ import { PageToolbar } from "@/components/layout/page-toolbar";
 import { PasswordConfirmDialog } from "@/components/password-confirm-dialog";
 import { auditLogQueries } from "@/features/audit-log/api/audit-log-queries";
 import { chartOfAccountsQueries } from "@/features/chart-of-accounts/api/chart-of-accounts-queries";
+import { ledgerQueries } from "@/features/general-ledger/api/ledger-queries";
 import { SettingsLoadError } from "@/features/settings/components/settings-section";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, errorMessage, type UpdateJevBody } from "@/lib/api";
@@ -53,6 +54,7 @@ export function JevEditPage() {
 }
 
 function JevEditForm({ jev }: { jev: Jev }) {
+  const { from } = route.useSearch();
   const navigate = route.useNavigate();
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -81,6 +83,7 @@ function JevEditForm({ jev }: { jev: Jev }) {
         queryClient.resetQueries({ queryKey: jevQueries.lists }),
         queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
         queryClient.invalidateQueries({ queryKey: jevQueries.years().queryKey }),
+        queryClient.resetQueries({ queryKey: ledgerQueries.all }),
       ]);
     },
   });
@@ -109,7 +112,9 @@ function JevEditForm({ jev }: { jev: Jev }) {
       } else setSubmitError(errorMessage(error));
       return;
     }
-    await guard.bypass(() => navigate({ to: "/jevs/$jevId", params: { jevId: jev.id } }));
+    await guard.bypass(() =>
+      navigate({ to: "/jevs/$jevId", params: { jevId: jev.id }, search: { from } }),
+    );
   };
 
   return (

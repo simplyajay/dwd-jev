@@ -1,7 +1,10 @@
 import type { ChartOfAccounts } from "@dwd-jev/shared";
 
-/** An account a JEV row can pick: only active ones are offered. */
-export type AccountOption = Pick<ChartOfAccounts, "id" | "accountCode" | "accountName" | "gso">;
+/** An account a picker offers; JEV rows offer only active ones. */
+export type AccountOption = Pick<ChartOfAccounts, "id" | "accountCode" | "accountName" | "gso"> & {
+  /** Only where inactive accounts are offered, e.g. the ledger. */
+  inactive?: true;
+};
 
 /** The active accounts in code order. */
 export function accountOptions(active: ChartOfAccounts[]): AccountOption[] {

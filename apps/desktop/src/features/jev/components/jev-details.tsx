@@ -119,9 +119,16 @@ function VoucherSection({ jev, marks }: { jev: JevSnapshot; marks: Marks }) {
           {jev.description}
         </DetailItem>
         {hasPayee && (
-          <DetailItem label="Payee" changed={marks.changed("payeeName")}>
-            {jev.payeeName || EMPTY}
-          </DetailItem>
+          <div className="flex min-w-0 flex-col gap-4">
+            <DetailItem label="Payee" changed={marks.changed("payeeName")}>
+              {jev.payeeName || EMPTY}
+            </DetailItem>
+            {jev.journalType === "gj" && (
+              <DetailItem label="Beginning balance" changed={marks.changed("isBeginningBalance")}>
+                {jev.isBeginningBalance ? "Yes" : "No"}
+              </DetailItem>
+            )}
+          </div>
         )}
       </div>
     </JevSection>

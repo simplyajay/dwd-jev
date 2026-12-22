@@ -5,6 +5,7 @@ import {
   type ChartOfAccounts,
 } from "@dwd-jev/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, PlusIcon, SearchIcon, UploadIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useId, useMemo, useState } from "react";
 import { createDataGridColumnHelper, DataGrid } from "@/components/data-grid/data-grid";
@@ -16,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -29,6 +31,8 @@ import {
 } from "@/components/ui/select";
 import { auditLogQueries } from "@/features/audit-log/api/audit-log-queries";
 import { useCurrentUser } from "@/features/auth/auth-context";
+import { ledgerQueries } from "@/features/general-ledger/api/ledger-queries";
+import { useRememberedGeneralLedgerSearch } from "@/features/general-ledger/general-ledger-search";
 import { jevQueries } from "@/features/jev/api/jev-queries";
 import { SettingsLoadError } from "@/features/settings/components/settings-section";
 import { isAdmin } from "@/features/settings/settings-tabs";
@@ -75,13 +79,14 @@ export function ChartOfAccountsPage() {
     setStatusOpen(true);
   }, []);
 
-  // Accounts show up in JEVs, and changes write audit log entries. JEV lists and
-  // revisions hold no live account data.
+  // Accounts show up in JEVs and ledgers, and changes write audit log entries. JEV lists
+  // and revisions hold no live account data.
   const reload = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: chartOfAccountsQueries.all }),
       queryClient.invalidateQueries({ queryKey: jevQueries.details }),
       queryClient.invalidateQueries({ queryKey: jevQueries.deletedDetails }),
+      queryClient.invalidateQueries({ queryKey: ledgerQueries.all }),
       queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
     ]);
   const save = async (body: ChartOfAccountsBody) => {
@@ -136,23 +141,20 @@ export function ChartOfAccountsPage() {
             }),
           ]
         : []),
-      ...(canEdit
-        ? [
-            column.display({
-              id: "actions",
-              header: () => <span className="sr-only">Actions</span>,
-              size: 64,
-              meta: { align: "right" },
-              cell: (cell) => (
-                <AccountActions
-                  account={cell.row.original}
-                  onEdit={openForm}
-                  onStatusChange={openStatusChange}
-                />
-              ),
-            }),
-          ]
-        : []),
+      column.display({
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        size: 64,
+        meta: { align: "right" },
+        cell: (cell) => (
+          <AccountActions
+            account={cell.row.original}
+            canEdit={canEdit}
+            onEdit={openForm}
+            onStatusChange={openStatusChange}
+          />
+        ),
+      }),
     ],
     [showInactive, canEdit, openForm, openStatusChange],
   );
@@ -293,12 +295,14 @@ function statusChangeText(change: StatusChange, account: ChartOfAccounts | undef
 
 interface AccountActionsProps {
   account: ChartOfAccounts;
+  /** Administrators also edit, deactivate and reactivate. */
+  canEdit: boolean;
   onEdit: (account: ChartOfAccounts) => void;
   onStatusChange: (change: StatusChange, account: ChartOfAccounts) => void;
 }
 
-/** An inactive account can only be reactivated; it has to be active to edit. */
-function AccountActions({ account, onEdit, onStatusChange }: AccountActionsProps) {
+/** Anyone can view the ledger. An inactive account can only be reactivated; it has to be active to edit. */
+function AccountActions({ account, canEdit, onEdit, onStatusChange }: AccountActionsProps) {
   const inactive = isInactive(account);
   return (
     <DropdownMenu>
@@ -308,7 +312,9 @@ function AccountActions({ account, onEdit, onStatusChange }: AccountActionsProps
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {inactive ? (
+        <ViewLedgerItem accountId={account.id} />
+        {canEdit && <DropdownMenuSeparator />}
+        {!canEdit ? null : inactive ? (
           <DropdownMenuItem onSelect={() => onStatusChange("reactivate", account)}>
             Reactivate
           </DropdownMenuItem>
@@ -325,6 +331,18 @@ function AccountActions({ account, onEdit, onStatusChange }: AccountActionsProps
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Opens the account's ledger in the year last viewed there. Mounted only while the menu is open. */
+function ViewLedgerItem({ accountId }: { accountId: string }) {
+  const { year } = useRememberedGeneralLedgerSearch();
+  return (
+    <DropdownMenuItem asChild>
+      <Link to="/general-ledger" search={{ accountId, year }}>
+        View ledger
+      </Link>
+    </DropdownMenuItem>
   );
 }
 

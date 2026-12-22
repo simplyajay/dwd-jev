@@ -77,6 +77,8 @@ export interface JevFormValues extends Record<JournalField, string> {
   jevNumber: string;
   jevDate: string;
   description: string;
+  /** General Journal only; switching journals clears it. */
+  isBeginningBalance: boolean;
   accountingEntries: AccountRow[];
   supportingDocuments: SupportingDocumentRow[];
 }
@@ -118,6 +120,7 @@ export function emptyJevForm(): JevFormValues {
     jevNumber: "",
     jevDate: "",
     description: "",
+    isBeginningBalance: false,
     ...EMPTY_JOURNAL_FIELDS,
     accountingEntries: Array.from({ length: MIN_ACCOUNT_ROWS }, newAccountRow),
     supportingDocuments: [],
@@ -131,6 +134,7 @@ export function toJevFormValues(jev: Jev): JevFormValues {
     jevNumber: jev.jevNumber,
     jevDate: jev.jevDate,
     description: jev.description,
+    isBeginningBalance: jev.isBeginningBalance,
     dvNumber: jev.dvNumber ?? "",
     dvDate: jev.dvDate ?? "",
     adaNumber: jev.adaNumber ?? "",
@@ -164,6 +168,7 @@ export function switchJournal(values: JevFormValues, journalType: JournalType): 
     ...values,
     ...EMPTY_JOURNAL_FIELDS,
     journalType,
+    isBeginningBalance: false,
     supportingDocuments: [],
   };
 }
@@ -198,6 +203,8 @@ export function toJevBody(values: JevFormValues): JevBody {
     jevNumber: values.jevNumber,
     jevDate: values.jevDate,
     description: values.description,
+    // Always sent: an update without it clears the flag.
+    isBeginningBalance: values.isBeginningBalance,
     ...journalFields,
     accountingEntries: values.accountingEntries.map(
       ({ accountCode: _code, accountName: _name, ...entry }) => entry,
@@ -206,13 +213,20 @@ export function toJevBody(values: JevFormValues): JevBody {
   } as JevBody;
 }
 
-const UNIQUE_NUMBER_FIELDS = ["jevNumber", "dvNumber", "adaNumber", "checkNumber"] as const;
+// Taken numbers, and a second beginning balance for the year.
+const CONFLICT_FIELDS = [
+  "jevNumber",
+  "dvNumber",
+  "adaNumber",
+  "checkNumber",
+  "isBeginningBalance",
+] as const;
 
 const ACCOUNT_FIELD = /^accountingEntries\.\d+\.chartOfAccountsId$/;
 
-/** The field a rejected save is about (a taken number, or an account), to show the error there. */
+/** The field a rejected save is about (a conflict, or an account), to show the error there. */
 export function rejectedField(error: unknown): FieldPath<JevFormValues> | undefined {
   if (!(error instanceof ApiError) || !error.field) return undefined;
-  if (error.status === 409) return UNIQUE_NUMBER_FIELDS.find((field) => field === error.field);
+  if (error.status === 409) return CONFLICT_FIELDS.find((field) => field === error.field);
   return ACCOUNT_FIELD.test(error.field) ? (error.field as FieldPath<JevFormValues>) : undefined;
 }

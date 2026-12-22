@@ -27,11 +27,16 @@ interface AccountComboboxProps {
   onPick: (account: AccountOption | null) => void;
   label: string;
   invalid?: boolean;
+  /** "table" inside a table row; "default" as a standalone field. */
+  variant?: "table" | "default";
+  placeholder?: string;
+  /** Leaving after typing restores the picked account instead of clearing it. */
+  keepOnLeave?: boolean;
 }
 
 /**
- * A table field that picks an account: typing a code, name or GSO lists the matches.
- * Leaving it after typing without picking clears the account.
+ * A field that picks an account: typing a code, name or GSO lists the matches.
+ * Leaving it after typing without picking clears the account, unless `keepOnLeave`.
  */
 export function AccountCombobox({
   text,
@@ -40,6 +45,9 @@ export function AccountCombobox({
   onPick,
   label,
   invalid,
+  variant = "table",
+  placeholder,
+  keepOnLeave = false,
 }: AccountComboboxProps) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,7 +80,7 @@ export function AccountCombobox({
   );
 
   const leave = () => {
-    if (draft !== null && selectedId) onPick(null);
+    if (draft !== null && selectedId && !keepOnLeave) onPick(null);
     close();
   };
 
@@ -97,7 +105,8 @@ export function AccountCombobox({
       <PopoverAnchor asChild>
         <Input
           ref={inputRef}
-          variant="table"
+          variant={variant}
+          placeholder={placeholder}
           role="combobox"
           aria-label={label}
           aria-invalid={invalid}
@@ -271,7 +280,10 @@ const AccountListOption = memo(function AccountListOption({
       onClick={() => onPick(option)}
     >
       <span className="wrap-break-word min-w-0 tabular-nums">{option.accountCode}</span>
-      <span className="wrap-break-word min-w-0">{option.accountName}</span>
+      <span className="wrap-break-word min-w-0">
+        {option.accountName}
+        {option.inactive && <span className="ml-2 text-muted-foreground text-xs">Inactive</span>}
+      </span>
       {selected && <CheckIcon aria-hidden className="size-4" />}
     </div>
   );

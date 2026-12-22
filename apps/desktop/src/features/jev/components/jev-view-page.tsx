@@ -6,6 +6,8 @@ import { PageToolbar } from "@/components/layout/page-toolbar";
 import { PasswordConfirmDialog } from "@/components/password-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { auditLogQueries } from "@/features/audit-log/api/audit-log-queries";
+import { ledgerQueries } from "@/features/general-ledger/api/ledger-queries";
+import { useRememberedGeneralLedgerSearch } from "@/features/general-ledger/general-ledger-search";
 import { SettingsLoadError } from "@/features/settings/components/settings-section";
 import { api } from "@/lib/api";
 import { jevQueries } from "../api/jev-queries";
@@ -19,7 +21,9 @@ export function JevViewPage() {
   const { jevId } = route.useParams();
   const navigate = route.useNavigate();
   const queryClient = useQueryClient();
+  const { from } = route.useSearch();
   const listSearch = useRememberedJevListSearch();
+  const ledgerSearch = useRememberedGeneralLedgerSearch();
   const { data: jev, isPending, isError, error, refetch } = useQuery(jevQueries.detail(jevId));
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -30,9 +34,12 @@ export function JevViewPage() {
       queryClient.resetQueries({ queryKey: jevQueries.lists }),
       queryClient.resetQueries({ queryKey: auditLogQueries.lists }),
       queryClient.invalidateQueries({ queryKey: jevQueries.years().queryKey }),
+      queryClient.resetQueries({ queryKey: ledgerQueries.all }),
     ]);
     // Leave first, so this page doesn't refetch the deleted JEV.
-    await navigate({ to: "/jevs", search: listSearch });
+    await (from === "ledger"
+      ? navigate({ to: "/general-ledger", search: ledgerSearch })
+      : navigate({ to: "/jevs", search: listSearch }));
     queryClient.removeQueries({ queryKey: jevQueries.detail(jevId).queryKey });
   };
 
@@ -43,7 +50,7 @@ export function JevViewPage() {
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link to="/jevs/$jevId/edit" params={{ jevId }} disabled={!jev}>
+              <Link to="/jevs/$jevId/edit" params={{ jevId }} search={{ from }} disabled={!jev}>
                 <PencilIcon />
                 Edit
               </Link>

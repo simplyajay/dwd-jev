@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { GeneralLedgerSearchSchema } from "@/features/general-ledger/general-ledger-search";
 import { ApiError, api } from "@/lib/api";
 import { account, CHART, INCOME, SUPPLIES } from "@/test/chart-fixtures";
-import { renderRoutes } from "@/test/render-routes";
+import { renderRoutes, stubPage } from "@/test/render-routes";
 import { ChartOfAccountsPage } from "./chart-of-accounts-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -33,13 +34,20 @@ const OLD = account("a9", "5-99", "Old Account", {
 });
 
 function renderPage() {
-  renderRoutes(
-    [{ path: "/chart-of-accounts/", component: ChartOfAccountsPage }],
+  return renderRoutes(
+    [
+      { path: "/chart-of-accounts/", component: ChartOfAccountsPage },
+      {
+        path: "/general-ledger/",
+        component: stubPage("The ledger"),
+        validateSearch: GeneralLedgerSearchSchema,
+      },
+    ],
     "/chart-of-accounts",
   );
 }
 
-/** Each row's text: group headings as "# Type", accounts as their cells. */
+/** Each row's text: group headings as "# Type", accounts as their cells but the actions menu. */
 async function rows() {
   const grid = await screen.findByRole("table", { name: "Chart of accounts" });
   await within(grid).findAllByRole("cell");
@@ -51,6 +59,7 @@ async function rows() {
       if (heading) return `# ${heading.textContent}`;
       return within(row)
         .getAllByRole("cell")
+        .filter((cell) => !within(cell).queryByRole("button", { name: /Actions for/ }))
         .map((cell) => cell.textContent)
         .join(" | ");
     });
@@ -125,6 +134,23 @@ describe("ChartOfAccountsPage", () => {
     ]);
   });
 
+  it("opens an account's ledger from its actions, for any user", async () => {
+    const user = userEvent.setup();
+    const router = renderPage();
+    await rows();
+
+    await user.click(screen.getByRole("button", { name: "Actions for 1-01" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "View ledger",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "View ledger" }));
+
+    expect(await screen.findByText("The ledger")).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({
+      accountId: "00000000-0000-4000-8000-0000000000a2",
+    });
+  });
+
   it("searches by code without hyphens, or by name, but not by GSO", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -189,11 +215,16 @@ describe("changing the chart", () => {
   }
 
   it("is only for administrators", async () => {
+    const user = userEvent.setup();
     renderPage();
     await rows();
 
     expect(screen.queryByRole("button", { name: "Add account" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Import" })).not.toBeInTheDocument();
+    await user.click(actions("5-02"));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "View ledger",
+    ]);
   });
 
   it("adds an account, showing its type from the code, and reloads the chart", async () => {
@@ -298,7 +329,10 @@ describe("changing the chart", () => {
     await user.click(screen.getByRole("checkbox", { name: "Show inactive" }));
 
     await user.click(actions("5-99"));
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "View ledger",
+      "Reactivate",
+    ]);
     await user.click(screen.getByRole("menuitem", { name: "Reactivate" }));
     const dialog = await screen.findByRole("dialog", { name: "Reactivate account" });
     await user.type(within(dialog).getByLabelText("Your password"), PASSWORD);

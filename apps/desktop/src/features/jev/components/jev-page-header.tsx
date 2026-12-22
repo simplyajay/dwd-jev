@@ -1,21 +1,31 @@
 import type { Jev, JevUserRef } from "@dwd-jev/shared";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRememberedGeneralLedgerSearch } from "@/features/general-ledger/general-ledger-search";
 import { formatDateTime } from "@/lib/dates";
 import { useRememberedJevListSearch } from "../jev-list-search";
 
-/** Returns to the list as it was left. */
+/** Returns to the list as it was left, or to the ledger when the JEV was opened from it. */
 export function BackToListButton({ disabled = false }: { disabled?: boolean }) {
+  const { from } = useSearch({ strict: false });
   const listSearch = useRememberedJevListSearch();
+  const ledgerSearch = useRememberedGeneralLedgerSearch();
 
   return (
     <Button variant="outline" size="sm" asChild>
-      <Link to="/jevs" search={listSearch} disabled={disabled}>
-        <ArrowLeftIcon />
-        Back to list
-      </Link>
+      {from === "ledger" ? (
+        <Link to="/general-ledger" search={ledgerSearch} disabled={disabled}>
+          <ArrowLeftIcon />
+          Back to ledger
+        </Link>
+      ) : (
+        <Link to="/jevs" search={listSearch} disabled={disabled}>
+          <ArrowLeftIcon />
+          Back to list
+        </Link>
+      )}
     </Button>
   );
 }

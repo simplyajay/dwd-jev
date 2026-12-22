@@ -2,10 +2,11 @@ import { QueryClient } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
-import { SAVED_JEV } from "@/test/jev-fixtures";
+import { BEGINNING_BALANCE_JEV, SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { jevQueries } from "../api/jev-queries";
 import { JevListSearchSchema } from "../jev-list-search";
+import { JevPageSearchSchema } from "../jev-page-search";
 import { JevListPage } from "./jev-list-page";
 import { JevViewPage } from "./jev-view-page";
 
@@ -52,6 +53,7 @@ describe("JevViewPage", () => {
     expect(shownValue("Payee")).toBe("Claude Supplies");
     expect(shownValue("Description")).toBe("Claude test purchase");
     expect(screen.queryByText("ADA No.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Beginning balance")).not.toBeInTheDocument();
 
     expect(screen.getByText("Office Supplies")).toBeVisible();
     expect(screen.getByText("INV-7")).toBeVisible();
@@ -70,6 +72,14 @@ describe("JevViewPage", () => {
     expect(screen.queryByText(/Last updated/)).not.toBeInTheDocument();
   });
 
+  it("says whether a General Journal JEV is a beginning balance", async () => {
+    vi.mocked(api.jevs.get).mockResolvedValue(BEGINNING_BALANCE_JEV);
+    renderViewPage();
+
+    await screen.findByText("Beginning balance", { selector: "p" });
+    expect(shownValue("Beginning balance")).toBe("Yes");
+  });
+
   it("opens the edit page from Edit", async () => {
     const user = userEvent.setup();
     renderViewPage();
@@ -77,6 +87,48 @@ describe("JevViewPage", () => {
     await user.click(await screen.findByRole("link", { name: "Edit" }));
 
     expect(await screen.findByText(`Editing ${SAVED_JEV.id}`)).toBeInTheDocument();
+  });
+
+  it("goes back to the ledger, and keeps that for Edit, when opened from the ledger", async () => {
+    const user = userEvent.setup();
+    const router = renderRoutes(
+      [
+        { path: "/general-ledger/", component: stubPage("The ledger") },
+        { path: "/jevs/$jevId/", component: JevViewPage, validateSearch: JevPageSearchSchema },
+        {
+          path: "/jevs/$jevId/edit",
+          component: stubPage("Editing"),
+          validateSearch: JevPageSearchSchema,
+        },
+      ],
+      `/jevs/${SAVED_JEV.id}?from=ledger`,
+    );
+
+    await user.click(await screen.findByRole("link", { name: "Edit" }));
+    expect(await screen.findByText(`Editing ${SAVED_JEV.id}`)).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ from: "ledger" });
+    router.history.back();
+    await user.click(await screen.findByRole("link", { name: "Back to ledger" }));
+
+    expect(await screen.findByText("The ledger")).toBeInTheDocument();
+  });
+
+  it("returns to the ledger after deleting a JEV opened from it", async () => {
+    const user = userEvent.setup();
+    renderRoutes(
+      [
+        { path: "/general-ledger/", component: stubPage("The ledger") },
+        { path: "/jevs/$jevId/", component: JevViewPage, validateSearch: JevPageSearchSchema },
+      ],
+      `/jevs/${SAVED_JEV.id}?from=ledger`,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete JEV claude-test-jev-2" });
+    await user.type(within(dialog).getByLabelText("Your password"), "claude-test-password-1");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("The ledger")).toBeInTheDocument();
   });
 
   it("deletes after the password, reloads the years and returns to the list", async () => {

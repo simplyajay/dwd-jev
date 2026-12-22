@@ -2,7 +2,7 @@ import type { JevRevision } from "@dwd-jev/shared";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
-import { CLAUDE, SAVED_JEV, toSnapshot } from "@/test/jev-fixtures";
+import { BEGINNING_BALANCE_JEV, CLAUDE, SAVED_JEV, toSnapshot } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { AuditLogDetailPage } from "./audit-log-detail-page";
 
@@ -75,6 +75,17 @@ describe("AuditLogDetailPage", () => {
     expect(shownValue("DV No.")).toBe("DV-001");
     expect(screen.queryByText("OR-5")).not.toBeInTheDocument();
     expect(screen.getByText("Added row")).toBeVisible();
+  });
+
+  it("marks a changed beginning-balance flag", async () => {
+    const after = toSnapshot(BEGINNING_BALANCE_JEV);
+    vi.mocked(api.jevs.getRevision).mockResolvedValue(
+      revision({ beforeData: { ...after, isBeginningBalance: false }, afterData: after }),
+    );
+    renderDetail("update");
+
+    await screen.findByText(/Updated by/);
+    expect(shownValue("Beginning balance")).toBe("Yes (changed)");
   });
 
   it("marks a changed explanation, matched by its reference", async () => {

@@ -15,6 +15,10 @@ import type {
   JevListItem,
   JevRevision,
   JevYears,
+  Ledger,
+  LedgerEntriesQuery,
+  LedgerEntry,
+  LedgerQuery,
   LoginInput,
   PaginatedResult,
   SafeUserType,
@@ -109,6 +113,12 @@ export interface Api {
     import(
       input: z.input<typeof ImportChartOfAccountsInputSchema>,
     ): Promise<ImportChartOfAccountsResult>;
+  };
+  ledger: {
+    /** One account for one year; inactive accounts too. 404 for an unknown account. */
+    get(input: LedgerQuery): Promise<Ledger>;
+    /** The JEVs behind one month's journal row, by date; never the beginning-balance JEV. */
+    entries(input: LedgerEntriesQuery): Promise<LedgerEntry[]>;
   };
   auditLogs: {
     /** Newest first. */

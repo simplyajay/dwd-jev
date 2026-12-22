@@ -16,6 +16,7 @@ import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/_auth/register'
 import { Route as AppAuditLogsIndexRouteImport } from './routes/_app/audit-logs/index'
 import { Route as AppChartOfAccountsIndexRouteImport } from './routes/_app/chart-of-accounts/index'
+import { Route as AppGeneralLedgerIndexRouteImport } from './routes/_app/general-ledger/index'
 import { Route as AppJevsIndexRouteImport } from './routes/_app/jevs/index'
 import { Route as AppJevsNewRouteImport } from './routes/_app/jevs/new'
 import { Route as AppJournalsIndexRouteImport } from './routes/_app/journals/index'
@@ -55,6 +56,11 @@ const AppAuditLogsIndexRoute = AppAuditLogsIndexRouteImport.update({
 const AppChartOfAccountsIndexRoute = AppChartOfAccountsIndexRouteImport.update({
   id: '/chart-of-accounts/',
   path: '/chart-of-accounts/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppGeneralLedgerIndexRoute = AppGeneralLedgerIndexRouteImport.update({
+  id: '/general-ledger/',
+  path: '/general-ledger/',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppJevsIndexRoute = AppJevsIndexRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/jevs/new': typeof AppJevsNewRoute
   '/audit-logs/': typeof AppAuditLogsIndexRoute
   '/chart-of-accounts/': typeof AppChartOfAccountsIndexRoute
+  '/general-ledger/': typeof AppGeneralLedgerIndexRoute
   '/jevs/': typeof AppJevsIndexRoute
   '/journals/': typeof AppJournalsIndexRoute
   '/trial-balance/': typeof AppTrialBalanceIndexRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/jevs/new': typeof AppJevsNewRoute
   '/audit-logs': typeof AppAuditLogsIndexRoute
   '/chart-of-accounts': typeof AppChartOfAccountsIndexRoute
+  '/general-ledger': typeof AppGeneralLedgerIndexRoute
   '/jevs': typeof AppJevsIndexRoute
   '/journals': typeof AppJournalsIndexRoute
   '/trial-balance': typeof AppTrialBalanceIndexRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/_app/jevs/new': typeof AppJevsNewRoute
   '/_app/audit-logs/': typeof AppAuditLogsIndexRoute
   '/_app/chart-of-accounts/': typeof AppChartOfAccountsIndexRoute
+  '/_app/general-ledger/': typeof AppGeneralLedgerIndexRoute
   '/_app/jevs/': typeof AppJevsIndexRoute
   '/_app/journals/': typeof AppJournalsIndexRoute
   '/_app/trial-balance/': typeof AppTrialBalanceIndexRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/jevs/new'
     | '/audit-logs/'
     | '/chart-of-accounts/'
+    | '/general-ledger/'
     | '/jevs/'
     | '/journals/'
     | '/trial-balance/'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/jevs/new'
     | '/audit-logs'
     | '/chart-of-accounts'
+    | '/general-ledger'
     | '/jevs'
     | '/journals'
     | '/trial-balance'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/_app/jevs/new'
     | '/_app/audit-logs/'
     | '/_app/chart-of-accounts/'
+    | '/_app/general-ledger/'
     | '/_app/jevs/'
     | '/_app/journals/'
     | '/_app/trial-balance/'
@@ -242,6 +254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppChartOfAccountsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/general-ledger/': {
+      id: '/_app/general-ledger/'
+      path: '/general-ledger'
+      fullPath: '/general-ledger/'
+      preLoaderRoute: typeof AppGeneralLedgerIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/jevs/': {
       id: '/_app/jevs/'
       path: '/jevs'
@@ -299,6 +318,7 @@ interface AppRouteRouteChildren {
   AppJevsNewRoute: typeof AppJevsNewRoute
   AppAuditLogsIndexRoute: typeof AppAuditLogsIndexRoute
   AppChartOfAccountsIndexRoute: typeof AppChartOfAccountsIndexRoute
+  AppGeneralLedgerIndexRoute: typeof AppGeneralLedgerIndexRoute
   AppJevsIndexRoute: typeof AppJevsIndexRoute
   AppJournalsIndexRoute: typeof AppJournalsIndexRoute
   AppTrialBalanceIndexRoute: typeof AppTrialBalanceIndexRoute
@@ -312,6 +332,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppJevsNewRoute: AppJevsNewRoute,
   AppAuditLogsIndexRoute: AppAuditLogsIndexRoute,
   AppChartOfAccountsIndexRoute: AppChartOfAccountsIndexRoute,
+  AppGeneralLedgerIndexRoute: AppGeneralLedgerIndexRoute,
   AppJevsIndexRoute: AppJevsIndexRoute,
   AppJournalsIndexRoute: AppJournalsIndexRoute,
   AppTrialBalanceIndexRoute: AppTrialBalanceIndexRoute,

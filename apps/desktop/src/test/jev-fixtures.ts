@@ -23,6 +23,7 @@ export const SAVED_JEV: Jev = {
   checkDate: "2026-11-04",
   payeeName: "Claude Supplies",
   description: "Claude test purchase",
+  isBeginningBalance: false,
   createdAt: new Date("2026-11-03T01:00:00Z"),
   createdBy: CLAUDE,
   lastUpdatedAt: new Date("2026-11-03T01:00:00Z"),
@@ -73,6 +74,21 @@ export const SAVED_JEV: Jev = {
       documentDate: "2026-11-01",
     },
   ],
+};
+
+/** A saved General Journal JEV that is its year's beginning balance. */
+export const BEGINNING_BALANCE_JEV: Jev = {
+  ...SAVED_JEV,
+  journalType: "gj",
+  jevNumber: "claude-test-jev-3",
+  dvNumber: null,
+  dvDate: null,
+  checkNumber: null,
+  checkDate: null,
+  payeeName: null,
+  description: "Claude test beginning balance",
+  isBeginningBalance: true,
+  supportingDocuments: [],
 };
 
 /** The JEV's content, as a revision stores it. */

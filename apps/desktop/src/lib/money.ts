@@ -25,3 +25,8 @@ export function centsToPesos(cents: bigint): number {
 export function formatCents(cents: bigint): string {
   return formatPesos(centsToPesos(cents));
 }
+
+/** A balance signed toward the account's normal side: the other side shows in brackets. */
+export function formatBalanceCents(cents: bigint): string {
+  return cents < 0n ? `(${formatCents(-cents)})` : formatCents(cents);
+}

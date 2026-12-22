@@ -3,9 +3,10 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/lib/api";
 import { CASH, CHART, INCOME, SUPPLIES } from "@/test/chart-fixtures";
-import { SAVED_JEV } from "@/test/jev-fixtures";
+import { BEGINNING_BALANCE_JEV, SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { jevQueries } from "../api/jev-queries";
+import { JevPageSearchSchema } from "../jev-page-search";
 import { JevEditPage } from "./jev-edit-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -126,6 +127,29 @@ describe("JevEditPage", () => {
     expect(api.jevs.update).not.toHaveBeenCalled();
   });
 
+  it("keeps going back to the ledger when the JEV was opened from it", async () => {
+    const user = userEvent.setup();
+    const router = renderRoutes(
+      [
+        { path: "/general-ledger/", component: stubPage("The ledger") },
+        {
+          path: "/jevs/$jevId/",
+          component: stubPage("Viewing"),
+          validateSearch: JevPageSearchSchema,
+        },
+        { path: "/jevs/$jevId/edit", component: JevEditPage, validateSearch: JevPageSearchSchema },
+      ],
+      `/jevs/${SAVED_JEV.id}/edit?from=ledger`,
+    );
+    expect(await screen.findByRole("link", { name: "Back to ledger" })).toBeVisible();
+    await changePayee(user);
+
+    await saveWithPassword(user);
+
+    expect(await screen.findByText(`Viewing ${SAVED_JEV.id}`)).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ from: "ledger" });
+  });
+
   it("sends the whole JEV in pesos with the password, and opens it after saving", async () => {
     const user = userEvent.setup();
     renderEditPage();
@@ -195,6 +219,29 @@ describe("JevEditPage", () => {
 
     await screen.findByText(`Viewing ${SAVED_JEV.id}`);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: jevQueries.years().queryKey });
+  });
+
+  it("keeps a beginning balance when saving other changes", async () => {
+    vi.mocked(api.jevs.get).mockResolvedValue(BEGINNING_BALANCE_JEV);
+    vi.mocked(api.jevs.update).mockResolvedValue(BEGINNING_BALANCE_JEV);
+    const user = userEvent.setup();
+    renderEditPage();
+    expect(await screen.findByRole("checkbox", { name: "Beginning balance" })).toBeChecked();
+    const description = screen.getByLabelText("Description");
+    await user.type(description, " (edited)");
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Save changes to JEV claude-test-jev-3",
+    });
+    await user.type(within(dialog).getByLabelText("Your password"), "claude-test-password-1");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await screen.findByText(`Viewing ${BEGINNING_BALANCE_JEV.id}`);
+    expect(api.jevs.update).toHaveBeenCalledWith(
+      BEGINNING_BALANCE_JEV.id,
+      expect.objectContaining({ journalType: "gj", isBeginningBalance: true }),
+    );
   });
 
   it("disables Save and counts down after too many attempts", async () => {
