@@ -162,8 +162,12 @@ export function toJevFormValues(jev: Jev): JevFormValues {
   };
 }
 
-/** 1 January of the date's year, or of this year when there's no date yet. */
-export function januaryFirstOf(jevDate: string, today = new Date()): string {
+/**
+ * A beginning balance's date: the date itself when it's already in January, else 1 January
+ * of its year, or of this year when there's no date yet.
+ */
+export function beginningBalanceDate(jevDate: string, today = new Date()): string {
+  if (/^\d{4}-01-\d{2}$/.test(jevDate)) return jevDate;
   const year = /^\d{4}-/.test(jevDate) ? jevDate.slice(0, 4) : String(today.getFullYear());
   return `${year}-01-01`;
 }
@@ -234,7 +238,7 @@ const ACCOUNT_FIELD = /^accountingEntries\.\d+\.chartOfAccountsId$/;
 export function rejectedField(error: unknown): FieldPath<JevFormValues> | undefined {
   if (!(error instanceof ApiError) || !error.field) return undefined;
   if (error.status === 409) return CONFLICT_FIELDS.find((field) => field === error.field);
-  // E.g. a beginning balance not dated 1 January.
+  // E.g. a beginning balance not dated in January.
   if (error.field === "jevDate") return "jevDate";
   return ACCOUNT_FIELD.test(error.field) ? (error.field as FieldPath<JevFormValues>) : undefined;
 }

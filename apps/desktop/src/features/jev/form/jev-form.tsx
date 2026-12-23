@@ -28,9 +28,9 @@ import { JevSection } from "../components/jev-section";
 import { JOURNAL_LABELS } from "../labels";
 import { AccountEntries } from "./account-entries";
 import {
+  beginningBalanceDate,
   type JevFormValues,
   JOURNAL_FIELDS,
-  januaryFirstOf,
   REFERENCE_FIELDS,
   switchJournal,
 } from "./jev-form-values";
@@ -201,9 +201,9 @@ function JournalSelect({ form }: { form: UseFormReturn<JevFormValues> }) {
   );
 }
 
-const notJanuaryFirst = (date: Date) => date.getMonth() !== 0 || date.getDate() !== 1;
+const notInJanuary = (date: Date) => date.getMonth() !== 0;
 
-/** While "Beginning balance" is ticked, only 1 January can be picked, of any year. */
+/** While "Beginning balance" is ticked, only days in January can be picked, of any year. */
 function JevDateField({
   form,
   disabled,
@@ -220,8 +220,8 @@ function JevDateField({
       label="JEV date"
       disabled={disabled}
       {...(beginningBalance && {
-        description: "A beginning balance is dated 1 January.",
-        isDayDisabled: notJanuaryFirst,
+        description: "A beginning balance is dated in January.",
+        isDayDisabled: notInJanuary,
       })}
     />
   );
@@ -302,9 +302,10 @@ function BeginningBalanceField({ form }: { form: UseFormReturn<JevFormValues> })
             onCheckedChange={(checked) => {
               field.onChange(checked === true);
               if (checked !== true) return;
-              // The backend only takes a beginning balance dated 1 January.
-              const jevDate = januaryFirstOf(form.getValues("jevDate"));
-              form.setValue("jevDate", jevDate, { shouldDirty: true });
+              // The backend only takes a beginning balance dated in January.
+              const current = form.getValues("jevDate");
+              const jevDate = beginningBalanceDate(current);
+              if (jevDate !== current) form.setValue("jevDate", jevDate, { shouldDirty: true });
               clearErrorsIfSet(form, "jevDate");
             }}
             onBlur={field.onBlur}
