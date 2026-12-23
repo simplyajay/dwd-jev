@@ -165,10 +165,13 @@ export const CreateJevInputSchema = z
       });
     }
 
-    // jevDate is UTC midnight after dateOnlyInput.
+    // Zod still runs this when jevDate failed, so it may not be a Date; that
+    // case reports only the date's own message. A Date is UTC midnight.
+    const { jevDate } = data as { jevDate: unknown };
+    const isDate = jevDate instanceof Date;
     const isJanuaryFirst =
-      data.jevDate.getUTCMonth() === 0 && data.jevDate.getUTCDate() === 1;
-    if (data.isBeginningBalance && !isJanuaryFirst) {
+      isDate && jevDate.getUTCMonth() === 0 && jevDate.getUTCDate() === 1;
+    if (data.isBeginningBalance && isDate && !isJanuaryFirst) {
       ctx.addIssue({
         code: "custom",
         path: ["jevDate"],
