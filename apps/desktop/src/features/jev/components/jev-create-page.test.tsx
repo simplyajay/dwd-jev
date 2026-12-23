@@ -400,8 +400,60 @@ describe("JevCreatePage", () => {
     await screen.findByRole("dialog", { name: "JEV created" });
     expect(vi.mocked(api.jevs.create).mock.lastCall?.[0]).toMatchObject({
       journalType: "gj",
+      jevDate: `${today.getFullYear()}-01-01`,
       isBeginningBalance: true,
     });
+  });
+
+  it("dates a beginning balance 1 January of its year, and only lets 1 January be picked", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[GJ] General Journal");
+    await pickDate(user, "JEV date");
+    const year = today.getFullYear();
+
+    await user.click(screen.getByRole("checkbox", { name: "Beginning balance" }));
+
+    const date = screen.getByRole("button", { name: "JEV date" });
+    expect(date).toHaveTextContent(`Jan 01, ${year}`);
+    expect(screen.getByText("A beginning balance is dated 1 January.")).toBeVisible();
+    await user.click(date);
+    const calendar = within(await screen.findByRole("grid"));
+    expect(calendar.getByRole("button", { name: /January 1st/ })).toBeEnabled();
+    expect(calendar.getByRole("button", { name: /January 15th/ })).toBeDisabled();
+  });
+
+  it("frees the date again when Beginning balance is unticked", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[GJ] General Journal");
+    const checkbox = screen.getByRole("checkbox", { name: "Beginning balance" });
+    await user.click(checkbox);
+    await user.click(checkbox);
+
+    expect(screen.queryByText("A beginning balance is dated 1 January.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "JEV date" }));
+    const calendar = within(await screen.findByRole("grid"));
+    expect(calendar.getByRole("button", { name: /January 15th/ })).toBeEnabled();
+  });
+
+  it("shows the server's date rule under the JEV date", async () => {
+    vi.mocked(api.jevs.create).mockRejectedValue(
+      new ApiError(400, "A beginning-balance JEV must be dated 1 January.", "jevDate"),
+    );
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillBalancedGeneralJournal(user);
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    expect(
+      await screen.findByText("A beginning-balance JEV must be dated 1 January."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "JEV date" })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
   });
 
   it("clears Beginning balance when switching to another journal and back", async () => {

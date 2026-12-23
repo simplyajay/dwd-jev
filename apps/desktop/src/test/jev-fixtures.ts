@@ -81,6 +81,8 @@ export const BEGINNING_BALANCE_JEV: Jev = {
   ...SAVED_JEV,
   journalType: "gj",
   jevNumber: "claude-test-jev-3",
+  // The backend only takes a beginning balance dated 1 January.
+  jevDate: "2026-01-01",
   dvNumber: null,
   dvDate: null,
   checkNumber: null,

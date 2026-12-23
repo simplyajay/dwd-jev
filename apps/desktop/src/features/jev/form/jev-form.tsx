@@ -30,6 +30,7 @@ import { AccountEntries } from "./account-entries";
 import {
   type JevFormValues,
   JOURNAL_FIELDS,
+  januaryFirstOf,
   REFERENCE_FIELDS,
   switchJournal,
 } from "./jev-form-values";
@@ -90,7 +91,7 @@ export function JevForm({
               error={errors.jevNumber}
               {...field("jevNumber")}
             />
-            <DateField form={form} name="jevDate" label="JEV date" disabled={!journalType} />
+            <JevDateField form={form} disabled={!journalType} />
           </div>
 
           {REFERENCE_FIELDS.some((pair) => journalFields.includes(pair.number)) && (
@@ -200,14 +201,42 @@ function JournalSelect({ form }: { form: UseFormReturn<JevFormValues> }) {
   );
 }
 
+const notJanuaryFirst = (date: Date) => date.getMonth() !== 0 || date.getDate() !== 1;
+
+/** While "Beginning balance" is ticked, only 1 January can be picked, of any year. */
+function JevDateField({
+  form,
+  disabled,
+}: {
+  form: UseFormReturn<JevFormValues>;
+  disabled: boolean;
+}) {
+  const beginningBalance = useWatch({ control: form.control, name: "isBeginningBalance" });
+
+  return (
+    <DateField
+      form={form}
+      name="jevDate"
+      label="JEV date"
+      disabled={disabled}
+      {...(beginningBalance && {
+        description: "A beginning balance is dated 1 January.",
+        isDayDisabled: notJanuaryFirst,
+      })}
+    />
+  );
+}
+
 interface DateFieldProps {
   form: UseFormReturn<JevFormValues>;
   name: DateFieldName;
   label: string;
   disabled?: boolean;
+  description?: string;
+  isDayDisabled?: (date: Date) => boolean;
 }
 
-function DateField({ form, name, label, disabled }: DateFieldProps) {
+function DateField({ form, name, label, disabled, description, isDayDisabled }: DateFieldProps) {
   const id = useId();
   const error = form.formState.errors[name];
 
@@ -224,8 +253,10 @@ function DateField({ form, name, label, disabled }: DateFieldProps) {
             onChange={field.onChange}
             invalid={!!error}
             disabled={disabled}
+            isDayDisabled={isDayDisabled}
             onClick={() => clearErrorsIfSet(form, name)}
           />
+          {description && <FieldDescription>{description}</FieldDescription>}
           <FieldError errors={[error]} />
         </Field>
       )}
@@ -268,7 +299,14 @@ function BeginningBalanceField({ form }: { form: UseFormReturn<JevFormValues> })
             id={id}
             ref={field.ref}
             checked={field.value}
-            onCheckedChange={(checked) => field.onChange(checked === true)}
+            onCheckedChange={(checked) => {
+              field.onChange(checked === true);
+              if (checked !== true) return;
+              // The backend only takes a beginning balance dated 1 January.
+              const jevDate = januaryFirstOf(form.getValues("jevDate"));
+              form.setValue("jevDate", jevDate, { shouldDirty: true });
+              clearErrorsIfSet(form, "jevDate");
+            }}
             onBlur={field.onBlur}
             onClick={() => clearErrorsIfSet(form, "isBeginningBalance")}
             aria-invalid={!!error}

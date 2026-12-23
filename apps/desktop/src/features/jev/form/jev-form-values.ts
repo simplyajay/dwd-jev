@@ -162,6 +162,12 @@ export function toJevFormValues(jev: Jev): JevFormValues {
   };
 }
 
+/** 1 January of the date's year, or of this year when there's no date yet. */
+export function januaryFirstOf(jevDate: string, today = new Date()): string {
+  const year = /^\d{4}-/.test(jevDate) ? jevDate.slice(0, 4) : String(today.getFullYear());
+  return `${year}-01-01`;
+}
+
 /** Keeps the number, date, description and accounts; the journal's own fields start over. */
 export function switchJournal(values: JevFormValues, journalType: JournalType): JevFormValues {
   return {
@@ -228,5 +234,7 @@ const ACCOUNT_FIELD = /^accountingEntries\.\d+\.chartOfAccountsId$/;
 export function rejectedField(error: unknown): FieldPath<JevFormValues> | undefined {
   if (!(error instanceof ApiError) || !error.field) return undefined;
   if (error.status === 409) return CONFLICT_FIELDS.find((field) => field === error.field);
+  // E.g. a beginning balance not dated 1 January.
+  if (error.field === "jevDate") return "jevDate";
   return ACCOUNT_FIELD.test(error.field) ? (error.field as FieldPath<JevFormValues>) : undefined;
 }

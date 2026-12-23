@@ -21,6 +21,8 @@ interface DatePickerProps
   placeholder?: string;
   invalid?: boolean;
   variant?: FieldVariant;
+  /** Days the calendar won't let you pick. */
+  isDayDisabled?: (date: Date) => boolean;
 }
 
 /** A text-field-looking button that opens a calendar. Other props go to the button. */
@@ -30,6 +32,7 @@ export function DatePicker({
   placeholder = "Select date",
   invalid,
   variant = "default",
+  isDayDisabled,
   className,
   ...buttonProps
 }: DatePickerProps) {
@@ -62,6 +65,7 @@ export function DatePicker({
           captionLayout="dropdown"
           startMonth={new Date(FIRST_YEAR, 0)}
           endMonth={new Date(new Date().getFullYear() + 5, 11)}
+          disabled={isDayDisabled}
           onSelect={(date) => {
             if (date) onChange(toDateOnly(date));
             setOpen(false);
