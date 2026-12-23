@@ -165,6 +165,17 @@ export const CreateJevInputSchema = z
       });
     }
 
+    // jevDate is UTC midnight after dateOnlyInput.
+    const isJanuaryFirst =
+      data.jevDate.getUTCMonth() === 0 && data.jevDate.getUTCDate() === 1;
+    if (data.isBeginningBalance && !isJanuaryFirst) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["jevDate"],
+        message: "A beginning-balance JEV must be dated 1 January.",
+      });
+    }
+
     const totalsCents = data.accountingEntries.reduce(
       (acc, entry) => ({
         debit: acc.debit + (entry.entryType === "debit" ? toCents(entry.amount ?? 0) : 0),
