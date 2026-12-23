@@ -28,6 +28,8 @@ vi.mock("@/features/auth/auth-context", () => ({ useCurrentUser: () => ({ role }
 
 const PASSWORD = "claude-test-password-1";
 
+const DEPRECIATION = account("a8", "1-03", "Accumulated Depreciation", { isContra: true });
+
 const OLD = account("a9", "5-99", "Old Account", {
   deactivatedAt: new Date("2026-12-01T01:00:00Z"),
   deactivatedBy: "00000000-0000-4000-8000-0000000000c1",
@@ -97,6 +99,17 @@ describe("ChartOfAccountsPage", () => {
     ]);
     expect(screen.getByText("3 accounts")).toBeVisible();
     expect(api.chartOfAccounts.list).toHaveBeenCalledWith({ includeInactive: true });
+  });
+
+  it("marks contra accounts, under their usual type", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([DEPRECIATION, ...CHART]);
+    renderPage();
+
+    expect((await rows()).slice(0, 3)).toEqual([
+      "# Asset",
+      "1-01 | Cash in Bank",
+      "1-03 | Accumulated DepreciationContra",
+    ]);
   });
 
   it("creates only the rows in view on a long chart", async () => {
@@ -243,9 +256,39 @@ describe("changing the chart", () => {
       accountCode: "1-02",
       accountName: "Petty Cash",
       gso: "",
+      isContra: false,
       password: PASSWORD,
     });
     expect(api.chartOfAccounts.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds a contra account, naming the side it takes", async () => {
+    const user = await renderAsAdmin();
+
+    await user.click(screen.getByRole("button", { name: "Add account" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add account" });
+    const contra = within(dialog).getByRole("checkbox", { name: "Contra account" });
+    expect(contra).not.toBeChecked();
+    expect(within(dialog).getByText(/Its normal balance is the opposite/)).toBeVisible();
+
+    await user.type(within(dialog).getByLabelText("Account code"), "1-03");
+    expect(
+      within(dialog).getByText(
+        "Tick it if the normal balance is Credit, the opposite of other Asset accounts.",
+      ),
+    ).toBeVisible();
+    await user.click(contra);
+    expect(
+      within(dialog).getByText("Normal balance: Credit, the opposite of other Asset accounts."),
+    ).toBeVisible();
+    await user.type(within(dialog).getByLabelText("Account name"), "Accumulated Depreciation");
+    await user.type(within(dialog).getByLabelText("Your password"), PASSWORD);
+    await user.click(within(dialog).getByRole("button", { name: "Add account" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.chartOfAccounts.create).toHaveBeenCalledWith(
+      expect.objectContaining({ accountCode: "1-03", isContra: true }),
+    );
   });
 
   it("puts the server's message on its field, or above the form without one", async () => {
@@ -307,8 +350,52 @@ describe("changing the chart", () => {
       accountCode: "4-01",
       accountName: "Service Income (changed)",
       gso: "GSO-77",
+      isContra: false,
       password: PASSWORD,
     });
+  });
+
+  it("keeps a contra account's flag when editing something else", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([DEPRECIATION, ...CHART]);
+    const user = await renderAsAdmin();
+
+    await user.click(actions("1-03"));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit account" });
+    expect(within(dialog).getByRole("checkbox", { name: "Contra account" })).toBeChecked();
+    await user.type(within(dialog).getByLabelText("Account name"), " (changed)");
+    await user.type(within(dialog).getByLabelText("Your password"), PASSWORD);
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.chartOfAccounts.update).toHaveBeenCalledWith(
+      DEPRECIATION.id,
+      expect.objectContaining({
+        accountName: "Accumulated Depreciation (changed)",
+        isContra: true,
+      }),
+    );
+  });
+
+  it("saves a change to the contra flag alone", async () => {
+    vi.mocked(api.chartOfAccounts.list).mockResolvedValue([DEPRECIATION, ...CHART]);
+    const user = await renderAsAdmin();
+
+    await user.click(actions("1-03"));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit account" });
+    const save = within(dialog).getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    await user.click(within(dialog).getByRole("checkbox", { name: "Contra account" }));
+    expect(save).toBeEnabled();
+    await user.type(within(dialog).getByLabelText("Your password"), PASSWORD);
+    await user.click(save);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.chartOfAccounts.update).toHaveBeenCalledWith(
+      DEPRECIATION.id,
+      expect.objectContaining({ isContra: false }),
+    );
   });
 
   it("deactivates an active account", async () => {
@@ -411,6 +498,42 @@ describe("importing", () => {
     expect(screen.getByText(/1 skipped account is in the chart but inactive/)).toBeVisible();
     expect(screen.getByText("In the chart, inactive")).toBeVisible();
     expect(api.chartOfAccounts.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a contra column, shows it before and after, and sends only the contra ones", async () => {
+    vi.mocked(api.chartOfAccounts.import).mockResolvedValue({
+      importId: "00000000-0000-4000-8000-0000000000d1",
+      added: [account("a5", "1-02", "Petty Cash"), DEPRECIATION],
+      skipped: [],
+    });
+    const { user, dialog, choose } = await openImport();
+    expect(dialog).toHaveTextContent('and contra with "yes" for contra accounts');
+
+    await choose(
+      csv("chart.csv", [
+        "account_code,account_name,contra",
+        "1-02,Petty Cash,",
+        "1-03,Accumulated Depreciation,yes",
+      ]),
+    );
+    const file = await within(dialog).findByRole("table", { name: "Accounts in the file" });
+    expect(within(file).getByRole("row", { name: /1-03/ })).toHaveTextContent(
+      "1-03Accumulated DepreciationYes",
+    );
+    await user.type(within(dialog).getByLabelText("Your password"), PASSWORD);
+    await user.click(within(dialog).getByRole("button", { name: "Import 2 accounts" }));
+
+    const result = await screen.findByRole("dialog", { name: "Accounts imported" });
+    expect(api.chartOfAccounts.import).toHaveBeenCalledWith({
+      accounts: [
+        { accountCode: "1-02", accountName: "Petty Cash" },
+        { accountCode: "1-03", accountName: "Accumulated Depreciation", isContra: true },
+      ],
+      password: PASSWORD,
+    });
+    const added = within(result).getByRole("table", { name: "Added accounts" });
+    expect(within(added).getByRole("columnheader", { name: "Contra" })).toBeVisible();
+    expect(within(added).getByRole("row", { name: /1-03/ })).toHaveTextContent("Yes");
   });
 
   it("doesn't call it a success when nothing was added", async () => {

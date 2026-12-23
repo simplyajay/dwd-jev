@@ -1,19 +1,23 @@
-import { accountTypeFromCode, type ChartOfAccounts } from "@dwd-jev/shared";
+import { accountTypeFromCode, type ChartOfAccounts, normalBalanceOf } from "@dwd-jev/shared";
 import { CLAUDE } from "./jev-fixtures";
 
-/** An active account; its type follows from the code. */
+/** An active account; its type and normal side follow from the code and `isContra`. */
 export function account(
   id: string,
   accountCode: string,
   accountName: string,
   overrides: Partial<ChartOfAccounts> = {},
 ): ChartOfAccounts {
+  const accountType = accountTypeFromCode(accountCode) ?? "asset";
+  const isContra = overrides.isContra ?? false;
   return {
     id: `00000000-0000-4000-8000-0000000000${id}`,
     accountCode,
     accountName,
     gso: null,
-    accountType: accountTypeFromCode(accountCode) ?? "asset",
+    isContra,
+    accountType,
+    normalBalance: normalBalanceOf(accountType, isContra),
     createdAt: new Date("2026-11-01T01:00:00Z"),
     createdBy: CLAUDE,
     lastUpdatedAt: new Date("2026-11-01T01:00:00Z"),

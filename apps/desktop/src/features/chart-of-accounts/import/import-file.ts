@@ -11,6 +11,7 @@ export interface ImportAccount {
   accountCode: string;
   accountName: string;
   gso: string;
+  isContra: boolean;
 }
 
 export interface RowProblem {
@@ -73,6 +74,17 @@ const heading = (cell: string | undefined) =>
 const column = (headings: string[], names: string[]) =>
   names.map((name) => headings.indexOf(name)).find((index) => index !== -1) ?? -1;
 
+const CONTRA_YES = new Set(["yes", "y", "true", "1", "x"]);
+const CONTRA_NO = new Set(["", "no", "n", "false", "0"]);
+
+/** "yes" or blank, plus a few other spellings; null when it's neither. */
+function readContra(cell: string): boolean | null {
+  const value = cell.toLowerCase();
+  if (CONTRA_YES.has(value)) return true;
+  if (CONTRA_NO.has(value)) return false;
+  return null;
+}
+
 /** Finds the headings in the first non-blank row, then checks each account under them. */
 export function checkImportRows(rows: string[][]): ImportFileResult {
   const headingIndex = rows.findIndex((row) => row.some((cell) => cell.trim()));
@@ -82,6 +94,7 @@ export function checkImportRows(rows: string[][]): ImportFileResult {
   const codeColumn = column(headings, ["account code", "code"]);
   const nameColumn = column(headings, ["account name", "name"]);
   const gsoColumn = column(headings, ["gso"]);
+  const contraColumn = column(headings, ["contra", "is contra"]);
   if (codeColumn === -1 || nameColumn === -1) {
     return {
       kind: "error",
@@ -102,12 +115,18 @@ export function checkImportRows(rows: string[][]): ImportFileResult {
       accountName: cell(nameColumn),
       gso: cell(gsoColumn),
     };
-    if (!account.accountCode && !account.accountName && !account.gso) return;
+    const contraCell = cell(contraColumn);
+    if (!account.accountCode && !account.accountName && !account.gso && !contraCell) return;
 
     const parsed = ImportChartOfAccountsRowSchema.safeParse(account);
     if (!parsed.success) {
       const message = parsed.error.issues[0]?.message ?? "This account isn't valid.";
       problems.push({ fileRow, message });
+      return;
+    }
+    const isContra = readContra(contraCell);
+    if (isContra === null) {
+      problems.push({ fileRow, message: `Contra must be "yes" or blank, not "${contraCell}".` });
       return;
     }
     // As the server saves them: uppercase, so letter case doesn't hide a repeat.
@@ -126,7 +145,7 @@ export function checkImportRows(rows: string[][]): ImportFileResult {
       return;
     }
     if (gso) rowByGso.set(gso, fileRow);
-    accounts.push({ fileRow, accountCode, accountName, gso });
+    accounts.push({ fileRow, accountCode, accountName, gso, isContra });
   });
 
   if (problems.length > 0) return { kind: "problems", problems };
@@ -148,12 +167,13 @@ export function checkImportRows(rows: string[][]): ImportFileResult {
   return { kind: "ready", accounts };
 }
 
-/** The rows as the server takes them; a blank GSO is left out. */
+/** The rows as the server takes them; a blank GSO and a false contra are left out. */
 export function importRows(accounts: ImportAccount[]): ImportChartOfAccountsRow[] {
-  return accounts.map(({ accountCode, accountName, gso }) => ({
+  return accounts.map(({ accountCode, accountName, gso, isContra }) => ({
     accountCode,
     accountName,
     ...(gso && { gso }),
+    ...(isContra && { isContra }),
   }));
 }
 

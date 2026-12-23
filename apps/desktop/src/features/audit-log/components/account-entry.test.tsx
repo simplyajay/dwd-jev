@@ -20,8 +20,8 @@ const ID = "00000000-0000-4000-8000-0000000000aa";
 const REVISION: ChartOfAccountsRevision = {
   id: ID,
   chartOfAccountsId: CASH.id,
-  beforeData: { accountCode: "1-01", accountName: "Petty Cash", gso: null },
-  afterData: { accountCode: "1-01", accountName: "Cash in Bank", gso: null },
+  beforeData: { accountCode: "1-01", accountName: "Petty Cash", gso: null, isContra: false },
+  afterData: { accountCode: "1-01", accountName: "Cash in Bank", gso: null, isContra: false },
   updatedBy: CLAUDE,
   updatedAt: new Date("2026-11-05T02:30:00Z"),
   importId: null,
@@ -56,6 +56,7 @@ describe("an account's audit log entry", () => {
     expect(shownValue("Account name")).toBe("Cash in Bank");
     expect(shownValue("Type")).toBe("Asset");
     expect(screen.queryByText("GSO")).not.toBeInTheDocument();
+    expect(screen.queryByText("Contra")).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Before" })).not.toBeInTheDocument();
   });
 
@@ -82,6 +83,24 @@ describe("an account's audit log entry", () => {
 
     await screen.findByText(/Updated by/);
     expect(shownValue("GSO")).toBe("— (changed)");
+  });
+
+  it("marks an update that made the account contra", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.chartOfAccounts.getRevision).mockResolvedValue({
+      ...REVISION,
+      beforeData: REVISION.afterData,
+      afterData: { ...REVISION.afterData, isContra: true },
+    });
+    renderEntry("update");
+
+    await screen.findByText(/Updated by/);
+    expect(shownValue("Contra")).toBe("Yes (changed)");
+    expect(screen.getByText("Changed field")).toBeVisible();
+
+    await user.click(screen.getByRole("radio", { name: "Before" }));
+
+    expect(shownValue("Contra")).toBe("No (changed)");
   });
 
   it("shows a deactivated account as it is now, inactive ones too", async () => {
@@ -118,7 +137,7 @@ describe("an account's audit log entry", () => {
       id: ID,
       importedBy: CLAUDE,
       importedAt: new Date("2026-11-05T02:30:00Z"),
-      addedCount: 1,
+      addedCount: 2,
       skippedCount: 2,
       added: [
         {
@@ -126,6 +145,15 @@ describe("an account's audit log entry", () => {
           accountCode: "4-01",
           accountName: "Service Income",
           gso: "GSO-77",
+          isContra: false,
+          accountType: "revenue",
+        },
+        {
+          chartOfAccountsId: "00000000-0000-4000-8000-0000000000b1",
+          accountCode: "4-02",
+          accountName: "Sales Discounts",
+          gso: null,
+          isContra: true,
           accountType: "revenue",
         },
       ],
@@ -139,6 +167,9 @@ describe("an account's audit log entry", () => {
     const added = await screen.findByRole("table", { name: "Added accounts" });
     expect(within(added).getByRole("row", { name: /4-01/ })).toHaveTextContent(
       "4-01Service IncomeRevenueGSO-77",
+    );
+    expect(within(added).getByRole("row", { name: /4-02/ })).toHaveTextContent(
+      "4-02Sales DiscountsRevenue · Contra—",
     );
     const skipped = screen.getByRole("table", { name: "Skipped accounts" });
     expect(within(skipped).getByRole("row", { name: /1-01/ })).toHaveTextContent(

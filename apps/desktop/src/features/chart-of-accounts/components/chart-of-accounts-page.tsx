@@ -10,6 +10,7 @@ import { EllipsisIcon, PlusIcon, SearchIcon, UploadIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useId, useMemo, useState } from "react";
 import { createDataGridColumnHelper, DataGrid } from "@/components/data-grid/data-grid";
 import { PasswordConfirmDialog } from "@/components/password-confirm-dialog";
+import { Tag } from "@/components/tag";
 import { TruncatedText } from "@/components/truncated-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -129,7 +130,15 @@ export function ChartOfAccountsPage() {
         header: "Account name",
         size: 240,
         meta: { grow: true },
-        cell: (cell) => <TruncatedText text={cell.getValue()} />,
+        cell: (cell) =>
+          cell.row.original.isContra ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <TruncatedText text={cell.getValue()} className="min-w-0" />
+              <Tag>Contra</Tag>
+            </span>
+          ) : (
+            <TruncatedText text={cell.getValue()} />
+          ),
       }),
       ...(showInactive
         ? [

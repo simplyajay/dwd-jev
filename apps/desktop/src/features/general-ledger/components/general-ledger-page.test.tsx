@@ -31,6 +31,7 @@ function ledger(overrides: Partial<Ledger> = {}): Ledger {
       accountCode: "1-01",
       accountName: "Cash in Bank",
       accountType: "asset",
+      isContra: false,
       normalBalance: "debit",
       deactivatedAt: null,
     },
@@ -215,6 +216,22 @@ describe("GeneralLedgerPage", () => {
     expect(await screen.findByRole("heading", { name: "1-01 · Cash in Bank" })).toBeVisible();
     expect(screen.getByText("Asset · Normal balance: Debit")).toBeVisible();
     expect(screen.queryByText("Inactive")).not.toBeInTheDocument();
+  });
+
+  it("marks a contra account, with the normal side the server sends", async () => {
+    vi.mocked(api.ledger.get).mockResolvedValue(
+      ledger({
+        account: {
+          ...ledger().account,
+          accountName: "Accumulated Depreciation",
+          isContra: true,
+          normalBalance: "credit",
+        },
+      }),
+    );
+    renderLedger(CASH_URL);
+
+    expect(await screen.findByText("Asset · Contra · Normal balance: Credit")).toBeVisible();
   });
 
   it("lists the beginning balance, each month's journals and totals, and the year's total", async () => {

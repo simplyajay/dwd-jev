@@ -16,7 +16,7 @@ interface AccountDetailsProps {
   children?: ReactNode;
 }
 
-/** An account, read-only. GSO shows only when the account has one, or had one. */
+/** An account, read-only. GSO and Contra show only when the account has them, or had them. */
 export function AccountDetails({ title, account, compareTo, children }: AccountDetailsProps) {
   const other = compareTo ?? account;
   const type = accountTypeFromCode(account.accountCode);
@@ -40,6 +40,11 @@ export function AccountDetails({ title, account, compareTo, children }: AccountD
         {(account.gso || other.gso) && (
           <DetailItem label="GSO" changed={account.gso !== other.gso}>
             {account.gso ?? "—"}
+          </DetailItem>
+        )}
+        {(account.isContra || other.isContra) && (
+          <DetailItem label="Contra" changed={account.isContra !== other.isContra}>
+            {account.isContra ? "Yes" : "No"}
           </DetailItem>
         )}
         {children}

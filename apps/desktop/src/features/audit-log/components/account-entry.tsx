@@ -1,14 +1,10 @@
-import {
-  ACCOUNT_TYPE_LABELS,
-  type AuditAction,
-  type ChartOfAccountsImport,
-  type ImportSkipReason,
-} from "@dwd-jev/shared";
+import type { AuditAction, ChartOfAccountsImport, ImportSkipReason } from "@dwd-jev/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { DetailItem } from "@/components/detail-item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { accountTypeText } from "@/features/chart-of-accounts/account-labels";
 import { chartOfAccountsQueries } from "@/features/chart-of-accounts/api/chart-of-accounts-queries";
 import { AccountDetails } from "@/features/chart-of-accounts/components/account-details";
 import { AccountTable } from "@/features/chart-of-accounts/components/account-table";
@@ -69,7 +65,8 @@ function AccountRevision({ revisionId }: { revisionId: string }) {
   const unchanged =
     before.accountCode === after.accountCode &&
     before.accountName === after.accountName &&
-    before.gso === after.gso;
+    before.gso === after.gso &&
+    before.isContra === after.isContra;
   return (
     <EntryLayout
       actions={<VersionToggle side={side} onSideChange={setSide} />}
@@ -177,7 +174,7 @@ function AddedAccounts({ added }: { added: ChartOfAccountsImport["added"] }) {
         key: account.chartOfAccountsId,
         accountCode: account.accountCode,
         accountName: account.accountName,
-        extra: [ACCOUNT_TYPE_LABELS[account.accountType], account.gso ?? "—"],
+        extra: [accountTypeText(account), account.gso ?? "—"],
       }))}
     />
   );

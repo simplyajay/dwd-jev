@@ -133,9 +133,10 @@ function ImportFlow({
         <DialogTitle>Import accounts</DialogTitle>
         <DialogDescription>
           Choose a .csv file whose first row has the headings <Code>account_code</Code> and{" "}
-          <Code>account_name</Code> (<Code>code</Code> and <Code>name</Code> work too), and{" "}
-          <Code>gso</Code> if you use it. From Excel, use File &gt; Save As &gt; CSV UTF-8. New
-          codes are added; codes already in the chart are skipped.
+          <Code>account_name</Code> (<Code>code</Code> and <Code>name</Code> work too). Add{" "}
+          <Code>gso</Code> if you use it, and <Code>contra</Code> with &quot;yes&quot; for contra
+          accounts. From Excel, use File &gt; Save As &gt; CSV UTF-8. New codes are added; codes
+          already in the chart are skipped, contra or not.
         </DialogDescription>
       </DialogHeader>
 
@@ -197,17 +198,23 @@ function ConfirmStep({
   });
   const { errors, isSubmitting } = form.formState;
   // Memoized, so the table (up to 5,000 rows) skips this step's redraws.
-  const hasGso = useMemo(() => accounts.some((account) => account.gso), [accounts]);
-  const rows = useMemo(
-    () =>
-      accounts.map((account) => ({
+  const { columns, rows } = useMemo(() => {
+    // Few accounts have a GSO or are contra, so their columns show only when needed.
+    const hasGso = accounts.some((account) => account.gso);
+    const hasContra = accounts.some((account) => account.isContra);
+    return {
+      columns: [...(hasGso ? ["GSO"] : []), ...(hasContra ? ["Contra"] : [])],
+      rows: accounts.map((account) => ({
         key: String(account.fileRow),
         accountCode: account.accountCode,
         accountName: account.accountName,
-        extra: hasGso ? [account.gso] : [],
+        extra: [
+          ...(hasGso ? [account.gso] : []),
+          ...(hasContra ? [account.isContra ? "Yes" : ""] : []),
+        ],
       })),
-    [accounts, hasGso],
-  );
+    };
+  }, [accounts]);
 
   const onSubmit = form.handleSubmit(async ({ password }) => {
     setSubmitError(null);
@@ -240,11 +247,7 @@ function ConfirmStep({
       </DialogHeader>
 
       <ScrollBox>
-        <AccountTable
-          label="Accounts in the file"
-          extraColumns={hasGso ? GSO_COLUMN : NO_COLUMNS}
-          rows={rows}
-        />
+        <AccountTable label="Accounts in the file" extraColumns={columns} rows={rows} />
       </ScrollBox>
 
       <FieldGroup>
@@ -277,15 +280,13 @@ function ConfirmStep({
   );
 }
 
-const GSO_COLUMN = ["GSO"];
-const NO_COLUMNS: string[] = [];
-
 const SKIP_REASONS = { exists: "Already in the chart", inactive: "In the chart, inactive" };
 
 function ResultStep({ result, total }: { result: ImportChartOfAccountsResult; total: number }) {
   const { added, skipped } = result;
   const inactive = skipped.filter((account) => account.reason === "inactive").length;
   const nothingAdded = result.importId === null || added.length === 0;
+  const hasContra = added.some((account) => account.isContra);
 
   return (
     <div className="grid gap-4">
@@ -311,8 +312,12 @@ function ResultStep({ result, total }: { result: ImportChartOfAccountsResult; to
             <ResultSection title={`Added (${added.length})`}>
               <AccountTable
                 label="Added accounts"
-                extraColumns={[]}
-                rows={added.map((account) => ({ key: account.id, ...account, extra: [] }))}
+                extraColumns={hasContra ? ["Contra"] : []}
+                rows={added.map((account) => ({
+                  key: account.id,
+                  ...account,
+                  extra: hasContra ? [account.isContra ? "Yes" : ""] : [],
+                }))}
               />
             </ResultSection>
           )}

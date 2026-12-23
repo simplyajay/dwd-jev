@@ -1,6 +1,4 @@
 import {
-  ACCOUNT_TYPE_LABELS,
-  type EntryType,
   JOURNAL_TYPE_CODES,
   type Ledger,
   type LedgerAccount,
@@ -10,14 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2Icon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { Tag } from "@/components/tag";
+import { accountTypeText, SIDE_LABELS } from "@/features/chart-of-accounts/account-labels";
 import { SettingsLoadError } from "@/features/settings/components/settings-section";
 import { formatBalanceCents, formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { ledgerQueries } from "../api/ledger-queries";
 import { ledgerReference, MONTH_NAMES } from "../labels";
 import { type LedgerDrill, LedgerEntriesDialog } from "./ledger-entries-dialog";
-
-const SIDE_LABELS: Record<EntryType, string> = { debit: "Debit", credit: "Credit" };
 
 const HEAD =
   "sticky top-0 z-10 h-10 border-b bg-card px-4 font-medium text-table-header text-xs uppercase tracking-wide";
@@ -129,15 +127,10 @@ function LedgerHeading({ account }: { account: LedgerAccount }) {
         <span className="truncate">
           {account.accountCode} · {account.accountName}
         </span>
-        {account.deactivatedAt && (
-          <span className="shrink-0 rounded-md border px-1.5 py-0.5 font-normal text-muted-foreground text-xs">
-            Inactive
-          </span>
-        )}
+        {account.deactivatedAt && <Tag>Inactive</Tag>}
       </h2>
       <p className="text-muted-foreground text-sm">
-        {ACCOUNT_TYPE_LABELS[account.accountType]} · Normal balance:{" "}
-        {SIDE_LABELS[account.normalBalance]}
+        {accountTypeText(account)} · Normal balance: {SIDE_LABELS[account.normalBalance]}
       </p>
     </div>
   );

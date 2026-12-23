@@ -15,8 +15,20 @@ describe("checkImportRows", () => {
     expect(result).toEqual({
       kind: "ready",
       accounts: [
-        { fileRow: 3, accountCode: "10101010", accountName: "Cash-Collecting Officer", gso: "" },
-        { fileRow: 5, accountCode: "1-01-02-020", accountName: "Cash in Bank", gso: "" },
+        {
+          fileRow: 3,
+          accountCode: "10101010",
+          accountName: "Cash-Collecting Officer",
+          gso: "",
+          isContra: false,
+        },
+        {
+          fileRow: 5,
+          accountCode: "1-01-02-020",
+          accountName: "Cash in Bank",
+          gso: "",
+          isContra: false,
+        },
       ],
     });
   });
@@ -54,6 +66,50 @@ describe("checkImportRows", () => {
     ]);
   });
 
+  it("takes an optional contra column of yes or blank, and sends only the contra ones", () => {
+    const result = checkImportRows([
+      [...HEADINGS, "Contra"],
+      ["10101010", "Cash", ""],
+      ["10102010", "Accumulated Depreciation", "yes"],
+      ["10103010", "Allowance for Impairment", " YES "],
+    ]);
+
+    expect(result.kind === "ready" && importRows(result.accounts)).toEqual([
+      { accountCode: "10101010", accountName: "Cash" },
+      { accountCode: "10102010", accountName: "Accumulated Depreciation", isContra: true },
+      { accountCode: "10103010", accountName: "Allowance for Impairment", isContra: true },
+    ]);
+  });
+
+  it("also takes is_contra, and y, true, 1, x, no, n, false and 0", () => {
+    const contra = (value: string) => {
+      const result = checkImportRows([
+        [...HEADINGS, "is_contra"],
+        ["10101010", "Cash", value],
+      ]);
+      return result.kind === "ready" ? result.accounts[0]?.isContra : result;
+    };
+
+    for (const value of ["y", "True", "1", "x"]) expect(contra(value)).toBe(true);
+    for (const value of ["no", "N", "FALSE", "0"]) expect(contra(value)).toBe(false);
+  });
+
+  it("refuses any other contra value, naming the row", () => {
+    const result = checkImportRows([
+      [...HEADINGS, "contra"],
+      ["10101010", "Cash", "maybe"],
+      ["", "", "yes"],
+    ]);
+
+    expect(result).toEqual({
+      kind: "problems",
+      problems: [
+        { fileRow: 2, message: 'Contra must be "yes" or blank, not "maybe".' },
+        { fileRow: 3, message: "Please enter account code." },
+      ],
+    });
+  });
+
   it("lists every bad row by its row in the file", () => {
     const result = checkImportRows([
       HEADINGS,
@@ -85,11 +141,9 @@ describe("checkImportRows", () => {
       ["40202090-99a", "Other Income", "gso-7b"],
     ]);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       kind: "ready",
-      accounts: [
-        { fileRow: 2, accountCode: "40202090-99A", accountName: "Other Income", gso: "GSO-7B" },
-      ],
+      accounts: [{ accountCode: "40202090-99A", gso: "GSO-7B" }],
     });
   });
 
@@ -180,8 +234,8 @@ describe("readImportFile", () => {
 describe("withFileRow", () => {
   it("puts the file's row number in the server's message", () => {
     const accounts = [
-      { fileRow: 2, accountCode: "1", accountName: "A", gso: "" },
-      { fileRow: 7, accountCode: "2", accountName: "B", gso: "" },
+      { fileRow: 2, accountCode: "1", accountName: "A", gso: "", isContra: false },
+      { fileRow: 7, accountCode: "2", accountName: "B", gso: "", isContra: false },
     ];
 
     expect(withFileRow("Row 2: Please enter account name.", accounts)).toBe(
