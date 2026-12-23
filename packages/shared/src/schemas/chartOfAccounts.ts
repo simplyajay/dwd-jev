@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { AccountTypeSchema, ImportSkipReasonSchema, type AccountType } from "../enums.js";
+import {
+  ACCOUNT_TYPE_NORMAL_BALANCE,
+  AccountTypeSchema,
+  EntryTypeSchema,
+  ImportSkipReasonSchema,
+  type AccountType,
+  type EntryType,
+} from "../enums.js";
 import { ConfirmPasswordInputSchema, UserRefWithPositionSchema } from "./user.js";
 
 const ACCOUNT_TYPE_BY_FIRST_DIGIT: Record<string, AccountType> = {
@@ -14,6 +21,17 @@ const ACCOUNT_TYPE_BY_FIRST_DIGIT: Record<string, AccountType> = {
 export const accountTypeFromCode = (accountCode: string): AccountType | null =>
   ACCOUNT_TYPE_BY_FIRST_DIGIT[accountCode.charAt(0)] ?? null;
 
+// A contra account takes the side opposite its type's, e.g. a credit for
+// Allowance for Impairment (an asset).
+export const normalBalanceOf = (
+  accountType: AccountType,
+  isContra: boolean,
+): EntryType => {
+  const normal = ACCOUNT_TYPE_NORMAL_BALANCE[accountType];
+  if (!isContra) return normal;
+  return normal === "debit" ? "credit" : "debit";
+};
+
 // Uppercase letters and digits after a leading 1 to 5, optionally grouped by
 // single hyphens: "10101010", "1-01-01-010" or "40202090-99A".
 const ACCOUNT_CODE_PATTERN = /^[1-5](?:-?[0-9A-Z])*$/;
@@ -23,7 +41,10 @@ export const ChartOfAccountsSchema = z.object({
   accountCode: z.string(),
   accountName: z.string(),
   gso: z.string().nullable(),
+  isContra: z.boolean(),
   accountType: AccountTypeSchema,
+  // From accountType and isContra.
+  normalBalance: EntryTypeSchema,
   createdAt: z.coerce.date(),
   createdBy: UserRefWithPositionSchema,
   lastUpdatedAt: z.coerce.date(),
@@ -55,6 +76,8 @@ const ChartOfAccountsFieldsSchema = z.object({
     .toUpperCase()
     .optional()
     .transform((gso) => gso || null),
+  // Leaving it out means false, also on update.
+  isContra: z.boolean({ error: "Contra must be true or false." }).default(false),
 });
 
 // Create and update both take the full account plus the admin's password.
@@ -71,6 +94,8 @@ export const ChartOfAccountsSnapshotSchema = z.object({
   accountCode: z.string(),
   accountName: z.string(),
   gso: z.string().nullable(),
+  // Missing from snapshots saved before contra accounts existed.
+  isContra: z.boolean().default(false),
 });
 export type ChartOfAccountsSnapshot = z.infer<typeof ChartOfAccountsSnapshotSchema>;
 

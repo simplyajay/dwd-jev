@@ -55,6 +55,7 @@ export const LedgerAccountSchema = z.object({
   accountCode: z.string(),
   accountName: z.string(),
   accountType: AccountTypeSchema,
+  isContra: z.boolean(),
   normalBalance: EntryTypeSchema,
   deactivatedAt: z.coerce.date().nullable(),
 });

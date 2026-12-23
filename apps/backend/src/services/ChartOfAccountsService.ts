@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   accountTypeFromCode,
+  normalBalanceOf,
   type AccountType,
   type AuditAction,
   type ChartOfAccounts,
@@ -39,30 +40,40 @@ const formatAccount = ({
   createdByUser,
   lastUpdatedByUser,
   ...account
-}: AccountRow): ChartOfAccounts => ({
-  ...account,
-  accountType: accountTypeOf(account.accountCode),
-  createdBy: toUserRefWithPosition(createdByUser),
-  lastUpdatedBy: toUserRefWithPosition(lastUpdatedByUser),
-});
+}: AccountRow): ChartOfAccounts => {
+  const accountType = accountTypeOf(account.accountCode);
+  return {
+    ...account,
+    accountType,
+    normalBalance: normalBalanceOf(accountType, account.isContra),
+    createdBy: toUserRefWithPosition(createdByUser),
+    lastUpdatedBy: toUserRefWithPosition(lastUpdatedByUser),
+  };
+};
 
 const toSnapshot = ({
   accountCode,
   accountName,
   gso,
+  isContra,
 }: ChartOfAccountsSnapshot): ChartOfAccountsSnapshot => ({
   accountCode,
   accountName,
   gso,
+  // Snapshots saved before contra accounts existed lack it.
+  isContra: isContra ?? false,
 });
 
 const sameSnapshot = (a: ChartOfAccountsSnapshot, b: ChartOfAccountsSnapshot): boolean =>
-  a.accountCode === b.accountCode && a.accountName === b.accountName && a.gso === b.gso;
+  a.accountCode === b.accountCode &&
+  a.accountName === b.accountName &&
+  a.gso === b.gso &&
+  a.isContra === b.isContra;
 
 const describe = ({ accountCode, accountName }: ChartOfAccountsSnapshot): string =>
   `${accountCode} ${accountName}`;
 
-// The snapshots were written from toSnapshot, so they're already in this shape.
+// Older snapshots lack isContra; toSnapshot fills it in.
 const formatRevision = ({
   updatedByUser,
   beforeData,
@@ -70,8 +81,11 @@ const formatRevision = ({
   ...revision
 }: AccountRevisionRow): ChartOfAccountsRevision => ({
   ...revision,
-  beforeData: beforeData as unknown as ChartOfAccountsSnapshot | null,
-  afterData: afterData as unknown as ChartOfAccountsSnapshot,
+  beforeData:
+    beforeData === null
+      ? null
+      : toSnapshot(beforeData as unknown as ChartOfAccountsSnapshot),
+  afterData: toSnapshot(afterData as unknown as ChartOfAccountsSnapshot),
   updatedBy: toUserRefWithPosition(updatedByUser),
 });
 
@@ -86,7 +100,7 @@ const formatImport = ({
   importedBy: toUserRefWithPosition(importedByUser),
   added: revisions
     .map(({ chartOfAccountsId, afterData }) => {
-      const snapshot = afterData as unknown as ChartOfAccountsSnapshot;
+      const snapshot = toSnapshot(afterData as unknown as ChartOfAccountsSnapshot);
       return {
         ...snapshot,
         chartOfAccountsId,

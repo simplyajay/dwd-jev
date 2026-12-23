@@ -1,6 +1,6 @@
 import {
-  ACCOUNT_TYPE_NORMAL_BALANCE,
   LEDGER_JOURNAL_ORDER,
+  normalBalanceOf,
   type EntryType,
   type JournalType,
   type Ledger,
@@ -41,7 +41,7 @@ export class LedgerService {
   async getLedger(chartOfAccountsId: string, year: number): Promise<Ledger> {
     const account = await this.findAccount(chartOfAccountsId);
     const accountType = accountTypeOf(account.accountCode);
-    const normalBalance = ACCOUNT_TYPE_NORMAL_BALANCE[accountType];
+    const normalBalance = normalBalanceOf(accountType, account.isContra);
     const toBalance = (debit: bigint, credit: bigint): bigint =>
       normalBalance === "debit" ? debit - credit : credit - debit;
 
@@ -81,6 +81,7 @@ export class LedgerService {
         accountCode: account.accountCode,
         accountName: account.accountName,
         accountType,
+        isContra: account.isContra,
         normalBalance,
         deactivatedAt: account.deactivatedAt,
       },

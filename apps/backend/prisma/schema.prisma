@@ -255,6 +255,8 @@ model ChartOfAccounts {
   accountName   String    @map("account_name")
   /// GSO inventory code (usually 3 digits); the desktop app filters GSO entries by it.
   gso           String?   @unique
+  /// Normal balance is the opposite of its type's, e.g. Accumulated Depreciation.
+  isContra      Boolean   @default(false) @map("is_contra")
   createdAt     DateTime  @default(now()) @map("created_at")
   createdBy     String    @map("created_by") @db.Uuid
   lastUpdatedAt DateTime  @default(now()) @updatedAt @map("last_updated_at")
