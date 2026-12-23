@@ -169,13 +169,11 @@ export const CreateJevInputSchema = z
     // case reports only the date's own message. A Date is UTC midnight.
     const { jevDate } = data as { jevDate: unknown };
     const isDate = jevDate instanceof Date;
-    const isJanuaryFirst =
-      isDate && jevDate.getUTCMonth() === 0 && jevDate.getUTCDate() === 1;
-    if (data.isBeginningBalance && isDate && !isJanuaryFirst) {
+    if (data.isBeginningBalance && isDate && jevDate.getUTCMonth() !== 0) {
       ctx.addIssue({
         code: "custom",
         path: ["jevDate"],
-        message: "A beginning-balance JEV must be dated 1 January.",
+        message: "A beginning-balance JEV must be dated in January.",
       });
     }
 
