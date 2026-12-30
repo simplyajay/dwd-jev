@@ -3,7 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/lib/api";
 import { CASH, CHART, INCOME, SUPPLIES } from "@/test/chart-fixtures";
-import { BEGINNING_BALANCE_JEV, SAVED_JEV } from "@/test/jev-fixtures";
+import { BEGINNING_BALANCE_JEV, CASH_CKDJ_JEV, SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { jevQueries } from "../api/jev-queries";
 import { JevPageSearchSchema } from "../jev-page-search";
@@ -89,6 +89,32 @@ describe("JevEditPage", () => {
       "Supplier invoice",
     );
     expect(screen.getByRole("textbox", { name: "Document no., document 1" })).toHaveValue("PO-12");
+  });
+
+  it("opens a cash CkDJ on Cash, with its ADA number", async () => {
+    vi.mocked(api.jevs.get).mockResolvedValue(CASH_CKDJ_JEV);
+    renderEditPage();
+
+    expect(await screen.findByRole("radio", { name: "Cash" })).toBeChecked();
+    expect(screen.getByLabelText("ADA No.")).toHaveValue("ADA-7");
+    expect(screen.queryByLabelText("Check No.")).not.toBeInTheDocument();
+  });
+
+  it("saves a change of mode, with the new mode's fields", async () => {
+    vi.mocked(api.jevs.get).mockResolvedValue(CASH_CKDJ_JEV);
+    const user = userEvent.setup();
+    renderEditPage();
+    await user.click(await screen.findByRole("radio", { name: "Check" }));
+    await user.type(screen.getByLabelText("Check No."), "CHK-10");
+    await user.click(screen.getByRole("button", { name: "Check date" }));
+    await user.click(within(await screen.findByRole("grid")).getByText("15"));
+
+    await saveWithPassword(user);
+
+    await screen.findByText(`Viewing ${SAVED_JEV.id}`);
+    const body = vi.mocked(api.jevs.update).mock.lastCall?.[1];
+    expect(body).toMatchObject({ ckdjMode: "check", checkNumber: "CHK-10" });
+    expect(body).not.toHaveProperty("adaNumber");
   });
 
   it("keeps an inactive account the JEV already has, but doesn't offer it", async () => {

@@ -200,8 +200,14 @@ function MonthRows({ month, onOpenRow }: MonthRowsProps) {
     <>
       {month.rows.map((row, index) => (
         <ClickableRow
-          key={`${row.journalType}-${row.entryType}`}
-          onOpen={() => onOpenRow({ month: month.month, journalType: row.journalType })}
+          key={`${row.journalType}-${row.ckdjMode}-${row.entryType}`}
+          onOpen={() =>
+            onOpenRow({
+              month: month.month,
+              journalType: row.journalType,
+              ckdjMode: row.ckdjMode,
+            })
+          }
         >
           <td className={CELL}>{index === 0 && name}</td>
           <td className={CELL} />

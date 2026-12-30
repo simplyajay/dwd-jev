@@ -11,7 +11,7 @@ export const ledgerApi: Api["ledger"] = {
       schema: LedgerSchema,
     }),
 
-  entries: ({ chartOfAccountsId, year, month, journalType }) =>
+  entries: ({ chartOfAccountsId, year, month, journalType, ckdjMode }) =>
     request({
       method: "GET",
       path: `/api/ledger/entries?${new URLSearchParams({
@@ -19,6 +19,7 @@ export const ledgerApi: Api["ledger"] = {
         year: String(year),
         month: String(month),
         journalType,
+        ...(ckdjMode && { ckdjMode }),
       })}`,
       schema: LedgerEntrySchema.array(),
     }),

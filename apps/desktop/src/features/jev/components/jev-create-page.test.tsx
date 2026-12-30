@@ -53,6 +53,7 @@ const CREATED: Jev = {
   payeeName: null,
   description: "Claude test entry",
   isBeginningBalance: false,
+  ckdjMode: null,
   createdAt: new Date(),
   createdBy: CLAUDE,
   lastUpdatedAt: new Date(),
@@ -127,6 +128,27 @@ async function fillBalancedGeneralJournal(user: UserEvent) {
   await typeAmount(user, "Credit, row 2", "1,234.50");
 }
 
+/** A balanced CkDJ, still on Check, without the check or ADA fields. */
+async function fillCheckDisbursement(user: UserEvent) {
+  await pickJournal(user, "[CKDJ] Check Disbursement Journal");
+  await user.type(screen.getByLabelText("JEV No."), "claude-test-jev-1");
+  await pickDate(user, "JEV date");
+  await user.type(screen.getByLabelText("DV No."), "DV-1");
+  await pickDate(user, "DV date");
+  await user.type(screen.getByLabelText("Description"), "Claude test purchase");
+  await user.type(screen.getByLabelText("Payee"), "Claude Supplies");
+  await user.type(accountBox("code", 1), "1-01{Enter}");
+  await typeAmount(user, "Debit, row 1", "100");
+  await user.type(accountBox("name", 2), "income{Enter}");
+  await typeAmount(user, "Credit, row 2", "100");
+}
+
+async function payByCash(user: UserEvent) {
+  await user.click(screen.getByRole("radio", { name: "Cash" }));
+  await user.type(screen.getByLabelText("ADA No."), "ADA-1");
+  await pickDate(user, "ADA date");
+}
+
 beforeEach(() => {
   vi.mocked(api.jevs.create).mockReset().mockResolvedValue(CREATED);
   vi.mocked(api.chartOfAccounts.list).mockReset().mockResolvedValue(CHART);
@@ -157,6 +179,111 @@ describe("JevCreatePage", () => {
     expect(screen.getByLabelText("ADA No.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Check No.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("JEV No.")).toHaveValue("claude-test-jev-1");
+  });
+
+  it("starts a CkDJ on Check, and Cash shows the ADA fields in place of the check's", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await pickJournal(user, "[CKDJ] Check Disbursement Journal");
+    expect(screen.getByRole("radiogroup", { name: "Mode of payment" })).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Check" })).toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Cash" }));
+
+    expect(screen.getByLabelText("ADA No.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "ADA date" })).toBeVisible();
+    expect(screen.queryByLabelText("Check No.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("DV No.")).toBeVisible();
+
+    await pickJournal(user, "[CDJ] Cash Disbursement Journal");
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    await pickJournal(user, "[CKDJ] Check Disbursement Journal");
+    expect(screen.getByRole("radio", { name: "Check" })).toBeChecked();
+  });
+
+  it("sends a check CkDJ with its check number and date", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillCheckDisbursement(user);
+    await user.type(screen.getByLabelText("Check No."), "CHK-1");
+    await pickDate(user, "Check date");
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    await screen.findByRole("dialog", { name: "JEV created" });
+    const body = vi.mocked(api.jevs.create).mock.lastCall?.[0];
+    expect(body).toMatchObject({
+      journalType: "ckdj",
+      ckdjMode: "check",
+      checkNumber: "CHK-1",
+      checkDate: PICKED_DATE,
+    });
+    expect(body).not.toHaveProperty("adaNumber");
+  });
+
+  it("sends a cash CkDJ with its ADA number and date, not the check's", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillCheckDisbursement(user);
+    await user.type(screen.getByLabelText("Check No."), "CHK-1");
+    await payByCash(user);
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    await screen.findByRole("dialog", { name: "JEV created" });
+    const body = vi.mocked(api.jevs.create).mock.lastCall?.[0];
+    expect(body).toMatchObject({
+      journalType: "ckdj",
+      ckdjMode: "cash",
+      adaNumber: "ADA-1",
+      adaDate: PICKED_DATE,
+    });
+    expect(body).not.toHaveProperty("checkNumber");
+  });
+
+  it("asks a cash CkDJ for its ADA number and date, not the check's", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillCheckDisbursement(user);
+    await user.click(screen.getByRole("radio", { name: "Cash" }));
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    expect(await screen.findByText("Please enter ADA number.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "ADA date" })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.queryByText("Please enter Check number.")).not.toBeInTheDocument();
+    expect(api.jevs.create).not.toHaveBeenCalled();
+  });
+
+  it("drops the check fields' errors on switching to Cash", async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillCheckDisbursement(user);
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+    expect(await screen.findByText("Please enter Check number.")).toBeVisible();
+
+    await user.click(screen.getByRole("radio", { name: "Cash" }));
+    await user.click(screen.getByRole("radio", { name: "Check" }));
+
+    expect(screen.queryByText("Please enter Check number.")).not.toBeInTheDocument();
+  });
+
+  it("shows a taken ADA number under its field", async () => {
+    vi.mocked(api.jevs.create).mockRejectedValue(
+      new ApiError(409, "ADA number already exists.", "adaNumber"),
+    );
+    const user = userEvent.setup();
+    renderCreatePage();
+    await fillCheckDisbursement(user);
+    await payByCash(user);
+
+    await user.click(screen.getByRole("button", { name: "Create JEV" }));
+
+    expect(await screen.findByText("ADA number already exists.")).toBeVisible();
+    expect(screen.getByLabelText("ADA No.")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("puts each amount on the side it was typed in, and totals both sides", async () => {

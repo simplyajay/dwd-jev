@@ -1,4 +1,4 @@
-import type { JournalType } from "@dwd-jev/shared";
+import { CKDJ_MODE_LABELS, type CkdjMode, CkdjModeSchema, type JournalType } from "@dwd-jev/shared";
 import { useId } from "react";
 import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import { DatePicker } from "@/components/form/date-picker";
@@ -13,7 +13,10 @@ import {
   FieldDescription,
   FieldError,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -30,7 +33,7 @@ import { AccountEntries } from "./account-entries";
 import {
   beginningBalanceDate,
   type JevFormValues,
-  JOURNAL_FIELDS,
+  journalFieldsOf,
   REFERENCE_FIELDS,
   switchJournal,
 } from "./jev-form-values";
@@ -65,7 +68,8 @@ export function JevForm({
   const { control, register, formState } = form;
   const { errors, isSubmitting } = formState;
   const journalType = useWatch({ control, name: "journalType" }) || undefined;
-  const journalFields = journalType ? JOURNAL_FIELDS[journalType] : [];
+  const ckdjMode = useWatch({ control, name: "ckdjMode" });
+  const journalFields = journalType ? journalFieldsOf(journalType, ckdjMode) : [];
   const hasPayee = journalFields.includes("payeeName");
 
   const field = (name: "jevNumber" | "payeeName" | "dvNumber" | "adaNumber" | "checkNumber") => ({
@@ -93,6 +97,8 @@ export function JevForm({
             />
             <JevDateField form={form} disabled={!journalType} />
           </div>
+
+          {journalType === "ckdj" && <CkdjModeField form={form} />}
 
           {REFERENCE_FIELDS.some((pair) => journalFields.includes(pair.number)) && (
             <div className="grid grid-cols-4 gap-4">
@@ -282,6 +288,48 @@ function ReferencePair({
       />
       <DateField form={form} name={pair.date} label={`${pair.label} date`} />
     </>
+  );
+}
+
+// Only the picked mode's number and date are shown and sent.
+const CKDJ_MODE_FIELDS = ["checkNumber", "checkDate", "adaNumber", "adaDate"] as const;
+
+/** Check or cash: picks whether a CkDJ shows check or ADA fields. */
+function CkdjModeField({ form }: { form: UseFormReturn<JevFormValues> }) {
+  const id = useId();
+
+  return (
+    <Controller
+      control={form.control}
+      name="ckdjMode"
+      render={({ field }) => (
+        <FieldSet className="gap-0">
+          <FieldLegend id={`${id}-legend`} variant="label">
+            Mode of payment
+          </FieldLegend>
+          <RadioGroup
+            ref={field.ref}
+            value={field.value}
+            onValueChange={(value) => {
+              field.onChange(value as CkdjMode);
+              // The other mode's fields are hidden now, and so are their errors.
+              clearErrorsIfSet(form, [...CKDJ_MODE_FIELDS]);
+            }}
+            aria-labelledby={`${id}-legend`}
+            className="flex h-9 items-center gap-6"
+          >
+            {CkdjModeSchema.options.map((mode) => (
+              <Field key={mode} orientation="horizontal" className="w-auto">
+                <RadioGroupItem id={`${id}-${mode}`} value={mode} />
+                <FieldLabel htmlFor={`${id}-${mode}`} className="font-normal">
+                  {CKDJ_MODE_LABELS[mode]}
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
+      )}
+    />
   );
 }
 

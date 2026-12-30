@@ -46,8 +46,8 @@ function ledger(overrides: Partial<Ledger> = {}): Ledger {
       {
         month: 1,
         rows: [
-          { journalType: "crj", entryType: "debit", amount: 500_000n },
-          { journalType: "ckdj", entryType: "credit", amount: 200_000n },
+          { journalType: "crj", ckdjMode: null, entryType: "debit", amount: 500_000n },
+          { journalType: "ckdj", ckdjMode: "check", entryType: "credit", amount: 200_000n },
         ],
         debitTotal: 500_000n,
         creditTotal: 200_000n,
@@ -55,7 +55,7 @@ function ledger(overrides: Partial<Ledger> = {}): Ledger {
       },
       {
         month: 5,
-        rows: [{ journalType: "ckdj", entryType: "credit", amount: 1_500_000n }],
+        rows: [{ journalType: "ckdj", ckdjMode: "cash", entryType: "credit", amount: 1_500_000n }],
         debitTotal: 0n,
         creditTotal: 1_500_000n,
         balance: -200_000n,
@@ -304,13 +304,14 @@ describe("GeneralLedgerPage", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "CkDJ 05 · May 2026" });
     expect(dialog).toHaveTextContent(
-      "Check Disbursement Journal JEVs posted to 1-01 · Cash in Bank.",
+      "Check Disbursement Journal JEVs paid by cash posted to 1-01 · Cash in Bank.",
     );
     expect(api.ledger.entries).toHaveBeenCalledWith({
       chartOfAccountsId: CASH.id,
       year: 2026,
       month: 5,
       journalType: "ckdj",
+      ckdjMode: "cash",
     });
     expect(await within(dialog).findByText("claude-test-jev-5")).toBeVisible();
     expect(within(dialog).getByText("May 20, 2026")).toBeVisible();
@@ -334,6 +335,51 @@ describe("GeneralLedgerPage", () => {
     expect(await screen.findByRole("dialog", { name: "CRJ 01 · January 2026" })).toBeVisible();
     expect(api.ledger.entries).toHaveBeenCalledWith(
       expect.objectContaining({ month: 1, journalType: "crj" }),
+    );
+    expect(vi.mocked(api.ledger.entries).mock.lastCall?.[0]).not.toHaveProperty("ckdjMode");
+  });
+
+  it("labels a month's check and cash CkDJ rows alike, and opens each with its own mode", async () => {
+    vi.mocked(api.ledger.get).mockResolvedValue(
+      ledger({
+        months: [
+          {
+            month: 3,
+            rows: [
+              { journalType: "ckdj", ckdjMode: "check", entryType: "credit", amount: 300_000n },
+              { journalType: "ckdj", ckdjMode: "cash", entryType: "credit", amount: 100_000n },
+            ],
+            debitTotal: 0n,
+            creditTotal: 400_000n,
+            balance: 600_000n,
+          },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderLedger(CASH_URL);
+
+    const rows = await ledgerRows();
+    expect(rows.slice(1, 3)).toEqual([
+      ["March", "", "CkDJ 03", "", "3,000.00", ""],
+      ["", "", "CkDJ 03", "", "1,000.00", ""],
+    ]);
+
+    const [checkRow, cashRow] = screen.getAllByText("CkDJ 03").map((cell) => cell.closest("tr"));
+    if (!checkRow || !cashRow) throw new Error("Missing CkDJ rows");
+    await user.click(checkRow);
+    let dialog = await screen.findByRole("dialog", { name: "CkDJ 03 · March 2026" });
+    expect(dialog).toHaveTextContent("JEVs paid by check posted to");
+    expect(api.ledger.entries).toHaveBeenLastCalledWith(
+      expect.objectContaining({ month: 3, journalType: "ckdj", ckdjMode: "check" }),
+    );
+
+    await user.keyboard("{Escape}");
+    await user.click(cashRow);
+    dialog = await screen.findByRole("dialog", { name: "CkDJ 03 · March 2026" });
+    expect(dialog).toHaveTextContent("JEVs paid by cash posted to");
+    expect(api.ledger.entries).toHaveBeenLastCalledWith(
+      expect.objectContaining({ month: 3, journalType: "ckdj", ckdjMode: "cash" }),
     );
   });
 

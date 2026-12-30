@@ -24,6 +24,7 @@ export const SAVED_JEV: Jev = {
   payeeName: "Claude Supplies",
   description: "Claude test purchase",
   isBeginningBalance: false,
+  ckdjMode: "check",
   createdAt: new Date("2026-11-03T01:00:00Z"),
   createdBy: CLAUDE,
   lastUpdatedAt: new Date("2026-11-03T01:00:00Z"),
@@ -76,10 +77,21 @@ export const SAVED_JEV: Jev = {
   ],
 };
 
+/** The CkDJ paid by cash: an ADA number and date instead of the check's. */
+export const CASH_CKDJ_JEV: Jev = {
+  ...SAVED_JEV,
+  ckdjMode: "cash",
+  adaNumber: "ADA-7",
+  adaDate: "2026-11-04",
+  checkNumber: null,
+  checkDate: null,
+};
+
 /** A saved General Journal JEV that is its year's beginning balance. */
 export const BEGINNING_BALANCE_JEV: Jev = {
   ...SAVED_JEV,
   journalType: "gj",
+  ckdjMode: null,
   jevNumber: "claude-test-jev-3",
   // The backend only takes a beginning balance dated in January.
   jevDate: "2026-01-01",

@@ -2,7 +2,13 @@ import type { JevRevision } from "@dwd-jev/shared";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
-import { BEGINNING_BALANCE_JEV, CLAUDE, SAVED_JEV, toSnapshot } from "@/test/jev-fixtures";
+import {
+  BEGINNING_BALANCE_JEV,
+  CASH_CKDJ_JEV,
+  CLAUDE,
+  SAVED_JEV,
+  toSnapshot,
+} from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { AuditLogDetailPage } from "./audit-log-detail-page";
 
@@ -86,6 +92,18 @@ describe("AuditLogDetailPage", () => {
 
     await screen.findByText(/Updated by/);
     expect(shownValue("Beginning balance")).toBe("Yes (changed)");
+  });
+
+  it("marks a change from check to cash, with the ADA fields it brought", async () => {
+    vi.mocked(api.jevs.getRevision).mockResolvedValue(
+      revision({ beforeData: AFTER, afterData: toSnapshot(CASH_CKDJ_JEV) }),
+    );
+    renderDetail("update");
+
+    await screen.findByText(/Updated by/);
+    expect(shownValue("Mode of payment")).toBe("Cash (changed)");
+    expect(shownValue("ADA No.")).toBe("ADA-7 (changed)");
+    expect(screen.queryByText("Check No.")).not.toBeInTheDocument();
   });
 
   it("marks a changed explanation, matched by its reference", async () => {

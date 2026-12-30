@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/lib/api";
-import { BEGINNING_BALANCE_JEV, SAVED_JEV } from "@/test/jev-fixtures";
+import { BEGINNING_BALANCE_JEV, CASH_CKDJ_JEV, SAVED_JEV } from "@/test/jev-fixtures";
 import { renderRoutes, stubPage } from "@/test/render-routes";
 import { jevQueries } from "../api/jev-queries";
 import { JevListSearchSchema } from "../jev-list-search";
@@ -48,6 +48,7 @@ describe("JevViewPage", () => {
     expect(await screen.findByText("JEV No.", { selector: "p" })).toBeVisible();
     expect(shownValue("JEV No.")).toBe("claude-test-jev-2");
     expect(shownValue("Journal")).toBe("[CKDJ] Check Disbursement Journal");
+    expect(shownValue("Mode of payment")).toBe("Check");
     expect(shownValue("DV No.")).toBe("DV-001");
     expect(shownValue("Check date")).toBe("Nov 04, 2026");
     expect(shownValue("Payee")).toBe("Claude Supplies");
@@ -61,6 +62,25 @@ describe("JevViewPage", () => {
     expect(screen.getByTestId("total-credit")).toHaveTextContent("1,500.00");
     expect(screen.getByText("[PO] Purchase Order")).toBeVisible();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("shows a cash CkDJ's ADA number and date in place of the check's", async () => {
+    vi.mocked(api.jevs.get).mockResolvedValue(CASH_CKDJ_JEV);
+    renderViewPage();
+
+    await screen.findByText("Mode of payment", { selector: "p" });
+    expect(shownValue("Mode of payment")).toBe("Cash");
+    expect(shownValue("ADA No.")).toBe("ADA-7");
+    expect(shownValue("ADA date")).toBe("Nov 04, 2026");
+    expect(screen.queryByText("Check No.")).not.toBeInTheDocument();
+  });
+
+  it("leaves the mode of payment out of other journals", async () => {
+    vi.mocked(api.jevs.get).mockResolvedValue(BEGINNING_BALANCE_JEV);
+    renderViewPage();
+
+    await screen.findByText("Beginning balance", { selector: "p" });
+    expect(screen.queryByText("Mode of payment")).not.toBeInTheDocument();
   });
 
   it("says who created it, and leaves out the last update when there was none", async () => {

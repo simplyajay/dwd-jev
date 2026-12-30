@@ -1,4 +1,5 @@
 import {
+  type CkdjMode,
   CreateJevInputSchema,
   type DocumentCode,
   type EntryType,
@@ -24,14 +25,27 @@ export type JournalField =
   | "checkDate"
   | "payeeName";
 
-/** Each journal's own header fields; other journals clear them and don't send them. */
-export const JOURNAL_FIELDS: Record<JournalType, readonly JournalField[]> = {
-  ckdj: ["dvNumber", "dvDate", "checkNumber", "checkDate", "payeeName"],
+const JOURNAL_FIELDS: Record<Exclude<JournalType, "ckdj">, readonly JournalField[]> = {
   cdj: ["dvNumber", "dvDate", "adaNumber", "adaDate", "payeeName"],
   crj: [],
   msij: [],
   gj: ["payeeName"],
 };
+
+const CKDJ_FIELDS: Record<CkdjMode, readonly JournalField[]> = {
+  check: ["dvNumber", "dvDate", "checkNumber", "checkDate", "payeeName"],
+  cash: ["dvNumber", "dvDate", "adaNumber", "adaDate", "payeeName"],
+};
+
+/**
+ * A journal's own header fields; a CkDJ's depend on its mode. Fields not listed are hidden and
+ * not sent.
+ */
+export const journalFieldsOf = (
+  journalType: JournalType,
+  ckdjMode: CkdjMode | null,
+): readonly JournalField[] =>
+  journalType === "ckdj" ? CKDJ_FIELDS[ckdjMode ?? "check"] : JOURNAL_FIELDS[journalType];
 
 /** The DV/ADA/Check number-and-date pairs, as they appear for each journal. */
 export const REFERENCE_FIELDS = [
@@ -79,6 +93,8 @@ export interface JevFormValues extends Record<JournalField, string> {
   description: string;
   /** General Journal only; switching journals clears it. */
   isBeginningBalance: boolean;
+  /** CkDJ only, and only sent for it; switching journals sets it back to check. */
+  ckdjMode: CkdjMode;
   accountingEntries: AccountRow[];
   supportingDocuments: SupportingDocumentRow[];
 }
@@ -121,6 +137,7 @@ export function emptyJevForm(): JevFormValues {
     jevDate: "",
     description: "",
     isBeginningBalance: false,
+    ckdjMode: "check",
     ...EMPTY_JOURNAL_FIELDS,
     accountingEntries: Array.from({ length: MIN_ACCOUNT_ROWS }, newAccountRow),
     supportingDocuments: [],
@@ -135,6 +152,7 @@ export function toJevFormValues(jev: Jev): JevFormValues {
     jevDate: jev.jevDate,
     description: jev.description,
     isBeginningBalance: jev.isBeginningBalance,
+    ckdjMode: jev.ckdjMode ?? "check",
     dvNumber: jev.dvNumber ?? "",
     dvDate: jev.dvDate ?? "",
     adaNumber: jev.adaNumber ?? "",
@@ -179,6 +197,7 @@ export function switchJournal(values: JevFormValues, journalType: JournalType): 
     ...EMPTY_JOURNAL_FIELDS,
     journalType,
     isBeginningBalance: false,
+    ckdjMode: "check",
     supportingDocuments: [],
   };
 }
@@ -203,7 +222,7 @@ export const jevFormResolver: Resolver<JevFormValues> = (values, context, option
 export function toJevBody(values: JevFormValues): JevBody {
   const journalType = values.journalType as JournalType;
   const journalFields = Object.fromEntries(
-    JOURNAL_FIELDS[journalType]
+    journalFieldsOf(journalType, values.ckdjMode)
       .map((field) => [field, values[field]] as const)
       .filter(([, value]) => value !== ""),
   );
@@ -215,6 +234,7 @@ export function toJevBody(values: JevFormValues): JevBody {
     description: values.description,
     // Always sent: an update without it clears the flag.
     isBeginningBalance: values.isBeginningBalance,
+    ...(journalType === "ckdj" && { ckdjMode: values.ckdjMode }),
     ...journalFields,
     accountingEntries: values.accountingEntries.map(
       ({ accountCode: _code, accountName: _name, ...entry }) => entry,

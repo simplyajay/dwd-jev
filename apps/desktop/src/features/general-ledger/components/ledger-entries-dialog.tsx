@@ -1,4 +1,6 @@
 import {
+  CKDJ_MODE_LABELS,
+  type CkdjMode,
   JOURNAL_TYPE_LABELS,
   type JournalType,
   type LedgerAccount,
@@ -26,6 +28,8 @@ import { ledgerReference, MONTH_NAMES } from "../labels";
 export interface LedgerDrill {
   month: number;
   journalType: JournalType;
+  /** A CkDJ row's mode, so it lists only that mode's JEVs; null for other journals. */
+  ckdjMode: CkdjMode | null;
 }
 
 interface LedgerEntriesDialogProps {
@@ -90,9 +94,15 @@ function LedgerEntries({
   drill,
 }: Omit<LedgerEntriesDialogProps, "drill" | "onClose"> & { drill: LedgerDrill }) {
   const navigate = useNavigate();
-  const { month, journalType } = drill;
+  const { month, journalType, ckdjMode } = drill;
   const { data, isPending, isFetching, isError, error, refetch } = useQuery(
-    ledgerQueries.entries({ chartOfAccountsId: account.id, year, month, journalType }),
+    ledgerQueries.entries({
+      chartOfAccountsId: account.id,
+      year,
+      month,
+      journalType,
+      ...(ckdjMode && { ckdjMode }),
+    }),
   );
   const loading = isPending || (isError && isFetching);
   const openJev = useCallback(
@@ -112,8 +122,9 @@ function LedgerEntries({
           {ledgerReference(journalType, month)} · {MONTH_NAMES[month - 1]} {year}
         </DialogTitle>
         <DialogDescription>
-          {JOURNAL_TYPE_LABELS[journalType]} JEVs posted to {account.accountCode} ·{" "}
-          {account.accountName}. Open one to see it.
+          {JOURNAL_TYPE_LABELS[journalType]} JEVs
+          {ckdjMode && ` paid by ${CKDJ_MODE_LABELS[ckdjMode].toLowerCase()}`} posted to{" "}
+          {account.accountCode} · {account.accountName}. Open one to see it.
         </DialogDescription>
       </DialogHeader>
       {isError && !loading ? (

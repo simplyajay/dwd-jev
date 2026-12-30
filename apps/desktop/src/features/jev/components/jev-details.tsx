@@ -1,11 +1,16 @@
-import type { AccountingEntry, EntryType, JevSnapshot } from "@dwd-jev/shared";
+import {
+  type AccountingEntry,
+  CKDJ_MODE_LABELS,
+  type EntryType,
+  type JevSnapshot,
+} from "@dwd-jev/shared";
 import { CornerDownRightIcon } from "lucide-react";
 import { Fragment } from "react";
 import { DetailItem, Marked } from "@/components/detail-item";
 import { formatDateOnly } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { JOURNAL_FIELDS, REFERENCE_FIELDS } from "../form/jev-form-values";
+import { journalFieldsOf, REFERENCE_FIELDS } from "../form/jev-form-values";
 import {
   ACCOUNT_GRID,
   ROW_DIVIDERS,
@@ -73,7 +78,7 @@ function RowToneLabel({ tone }: { tone: RowTone | undefined }) {
 const dateOrEmpty = (value: string | null) => (value ? formatDateOnly(value) : EMPTY);
 
 function VoucherSection({ jev, marks }: { jev: JevSnapshot; marks: Marks }) {
-  const fields = JOURNAL_FIELDS[jev.journalType];
+  const fields = journalFieldsOf(jev.journalType, jev.ckdjMode);
   const references = REFERENCE_FIELDS.filter((pair) => fields.includes(pair.number));
   const hasPayee = fields.includes("payeeName");
 
@@ -90,6 +95,14 @@ function VoucherSection({ jev, marks }: { jev: JevSnapshot; marks: Marks }) {
           {formatDateOnly(jev.jevDate)}
         </DetailItem>
       </div>
+
+      {jev.journalType === "ckdj" && (
+        <div className="grid grid-cols-4 gap-4">
+          <DetailItem label="Mode of payment" changed={marks.changed("ckdjMode")}>
+            {CKDJ_MODE_LABELS[jev.ckdjMode ?? "check"]}
+          </DetailItem>
+        </div>
+      )}
 
       {references.length > 0 && (
         <div className="grid grid-cols-4 gap-4">
