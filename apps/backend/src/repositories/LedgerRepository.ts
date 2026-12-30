@@ -1,9 +1,10 @@
-import type { EntryType, JournalType } from "@dwd-jev/shared";
+import type { CkdjMode, EntryType, JournalType } from "@dwd-jev/shared";
 import { prisma } from "../lib/prisma.js";
 
 export interface LedgerTotalRow {
   month: number;
   journalType: JournalType;
+  ckdjMode: CkdjMode | null;
   // Set only on the beginning-balance JEV's rows.
   beginningJevId: string | null;
   entryType: EntryType;
@@ -20,14 +21,17 @@ export interface LedgerEntryRow {
 }
 
 export interface ILedgerRepository {
-  // One account's active JEV entries in one year, summed by month, journal and side.
+  // One account's active JEV entries in one year, summed by month, journal, CkDJ
+  // mode and side.
   findYearTotals(chartOfAccountsId: string, year: number): Promise<LedgerTotalRow[]>;
   // The JEVs behind one month and journal, without the beginning-balance JEV.
+  // A null ckdjMode means every mode.
   findEntries(
     chartOfAccountsId: string,
     year: number,
     month: number,
     journalType: JournalType,
+    ckdjMode: CkdjMode | null,
   ): Promise<LedgerEntryRow[]>;
 }
 
@@ -36,6 +40,7 @@ export class PrismaLedgerRepository implements ILedgerRepository {
     return prisma.$queryRaw<LedgerTotalRow[]>`
       SELECT EXTRACT(MONTH FROM j.jev_date)::int AS month,
         j.journal_type::text AS "journalType",
+        j.ckdj_mode::text AS "ckdjMode",
         CASE WHEN j.is_beginning_balance THEN j.id END AS "beginningJevId",
         e.entry_type::text AS "entryType",
         SUM(e.amount)::bigint AS amount
@@ -45,7 +50,7 @@ export class PrismaLedgerRepository implements ILedgerRepository {
         AND j.deleted_at IS NULL
         AND j.jev_date >= make_date(${year}::int, 1, 1)
         AND j.jev_date < make_date(${year}::int + 1, 1, 1)
-      GROUP BY 1, 2, 3, 4
+      GROUP BY 1, 2, 3, 4, 5
     `;
   }
 
@@ -54,6 +59,7 @@ export class PrismaLedgerRepository implements ILedgerRepository {
     year: number,
     month: number,
     journalType: JournalType,
+    ckdjMode: CkdjMode | null,
   ): Promise<LedgerEntryRow[]> {
     return prisma.$queryRaw<LedgerEntryRow[]>`
       SELECT j.id AS "jevId", j.jev_number AS "jevNumber", j.jev_date AS "jevDate",
@@ -66,6 +72,7 @@ export class PrismaLedgerRepository implements ILedgerRepository {
         AND j.deleted_at IS NULL
         AND NOT j.is_beginning_balance
         AND j.journal_type = ${journalType}::journal_type
+        AND (${ckdjMode}::ckdj_mode IS NULL OR j.ckdj_mode = ${ckdjMode}::ckdj_mode)
         AND j.jev_date >= make_date(${year}::int, ${month}::int, 1)
         AND j.jev_date < (make_date(${year}::int, ${month}::int, 1) + interval '1 month')::date
       GROUP BY j.id

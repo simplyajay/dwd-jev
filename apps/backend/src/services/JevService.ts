@@ -62,10 +62,14 @@ const toJevSnapshot = ({
 }: Jev): JevSnapshot => snapshot;
 
 // The snapshots were written from toJevSnapshot; those saved before the
-// beginning-balance flag existed lack it.
+// beginning-balance flag or CkDJ modes existed lack them. Every CkDJ was a check then.
 const toStoredSnapshot = (data: unknown): JevSnapshot => {
   const snapshot = data as JevSnapshot;
-  return { ...snapshot, isBeginningBalance: snapshot.isBeginningBalance ?? false };
+  return {
+    ...snapshot,
+    isBeginningBalance: snapshot.isBeginningBalance ?? false,
+    ckdjMode: snapshot.ckdjMode ?? (snapshot.journalType === "ckdj" ? "check" : null),
+  };
 };
 
 const formatJevRevision = ({

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CkdjModeSchema } from "../enums.js";
 import { JevSchema, JevUserRefSchema } from "./jev.js";
 
 // Content only; who and when come from the revision row.
@@ -13,6 +14,8 @@ export const JevSnapshotSchema = JevSchema.omit({
 }).extend({
   // Missing from snapshots saved before the flag existed.
   isBeginningBalance: z.boolean().default(false),
+  // Missing from snapshots saved before CkDJ modes existed; the API fills it.
+  ckdjMode: CkdjModeSchema.nullable().default(null),
 });
 export type JevSnapshot = z.infer<typeof JevSnapshotSchema>;
 

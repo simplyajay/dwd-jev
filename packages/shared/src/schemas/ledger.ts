@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
   AccountTypeSchema,
+  CkdjModeSchema,
   EntryTypeSchema,
+  type CkdjMode,
   JournalTypeSchema,
   type JournalType,
 } from "../enums.js";
@@ -15,6 +17,9 @@ export const LEDGER_JOURNAL_ORDER: readonly JournalType[] = [
   "msij",
   "gj",
 ];
+
+// CkDJ is split into one row per mode, in this order.
+export const LEDGER_CKDJ_MODE_ORDER: readonly CkdjMode[] = ["check", "cash"];
 
 const ledgerAccountId = z.uuid({
   error: (issue) => (issue.input ? "Invalid account id." : "Please select an account."),
@@ -34,6 +39,7 @@ export type LedgerQuery = z.infer<typeof LedgerQuerySchema>;
 
 // The JEVs behind one month and journal row. The beginning-balance JEV is left
 // out; open it by the beginningBalance.jevId of the ledger instead.
+// ckdjMode narrows a CkDJ row to one mode; without it both are listed.
 export const LedgerEntriesQuerySchema = strictQuery({
   chartOfAccountsId: ledgerAccountId,
   year: ledgerYear,
@@ -43,6 +49,15 @@ export const LedgerEntriesQuerySchema = strictQuery({
     .min(1, "Month must be 1 to 12.")
     .max(12, "Month must be 1 to 12."),
   journalType: z.enum(JournalTypeSchema.options, { error: "Invalid journal type." }),
+  ckdjMode: z.enum(CkdjModeSchema.options, { error: "Invalid CkDJ mode." }).optional(),
+}).superRefine((query, ctx) => {
+  if (query.ckdjMode && query.journalType !== "ckdj") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ckdjMode"],
+      message: "ckdjMode only applies to CkDJ.",
+    });
+  }
 });
 export type LedgerEntriesQuery = z.infer<typeof LedgerEntriesQuerySchema>;
 
@@ -71,6 +86,8 @@ export type LedgerBeginningBalance = z.infer<typeof LedgerBeginningBalanceSchema
 
 export const LedgerRowSchema = z.object({
   journalType: JournalTypeSchema,
+  // Set on CkDJ rows only.
+  ckdjMode: CkdjModeSchema.nullable(),
   entryType: EntryTypeSchema,
   amount: cents,
 });

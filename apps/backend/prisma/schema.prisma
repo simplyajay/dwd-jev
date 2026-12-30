@@ -39,6 +39,15 @@ enum JournalType {
   @@map("journal_type")
 }
 
+/// How a CkDJ disbursement was paid: check (check number/date) or cash
+/// through the bank (ADA number/date).
+enum CkdjMode {
+  check
+  cash
+
+  @@map("ckdj_mode")
+}
+
 enum DocumentCode {
   po
   bur
@@ -144,6 +153,8 @@ model Jev {
   payeeName          String?     @map("payee_name")
   description        String
   isBeginningBalance Boolean     @default(false) @map("is_beginning_balance")
+  /// Set on CkDJ JEVs only; null for other journals.
+  ckdjMode           CkdjMode?   @map("ckdj_mode")
   createdAt          DateTime    @default(now()) @map("created_at")
   createdBy          String      @map("created_by") @db.Uuid
   lastUpdatedAt      DateTime    @default(now()) @updatedAt @map("last_updated_at")

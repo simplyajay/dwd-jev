@@ -1,6 +1,8 @@
 import {
+  LEDGER_CKDJ_MODE_ORDER,
   LEDGER_JOURNAL_ORDER,
   normalBalanceOf,
+  type CkdjMode,
   type EntryType,
   type JournalType,
   type Ledger,
@@ -19,9 +21,13 @@ import { accountTypeOf } from "./ChartOfAccountsService.js";
 const sumSide = (rows: LedgerTotalRow[], entryType: EntryType): bigint =>
   rows.reduce((sum, row) => (row.entryType === entryType ? sum + row.amount : sum), 0n);
 
+const ckdjModeRank = (mode: CkdjMode | null): number =>
+  mode === null ? 0 : LEDGER_CKDJ_MODE_ORDER.indexOf(mode);
+
 const byJournalThenDebit = (a: LedgerTotalRow, b: LedgerTotalRow): number =>
   LEDGER_JOURNAL_ORDER.indexOf(a.journalType) -
     LEDGER_JOURNAL_ORDER.indexOf(b.journalType) ||
+  ckdjModeRank(a.ckdjMode) - ckdjModeRank(b.ckdjMode) ||
   (a.entryType === b.entryType ? 0 : a.entryType === "debit" ? -1 : 1);
 
 export class LedgerService {
@@ -64,8 +70,9 @@ export class LedgerService {
       balance += toBalance(debitTotal, creditTotal);
       months.push({
         month,
-        rows: rows.map(({ journalType, entryType, amount }) => ({
+        rows: rows.map(({ journalType, ckdjMode, entryType, amount }) => ({
           journalType,
+          ckdjMode,
           entryType,
           amount,
         })),
@@ -106,6 +113,7 @@ export class LedgerService {
     year: number,
     month: number,
     journalType: JournalType,
+    ckdjMode: CkdjMode | null,
   ): Promise<LedgerEntry[]> {
     await this.findAccount(chartOfAccountsId);
     const rows = await this.ledgerRepository.findEntries(
@@ -113,6 +121,7 @@ export class LedgerService {
       year,
       month,
       journalType,
+      ckdjMode,
     );
     return rows.map((row) => ({ ...row, jevDate: toDateOnly(row.jevDate) }));
   }

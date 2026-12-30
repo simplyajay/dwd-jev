@@ -29,6 +29,15 @@ export const JOURNAL_TYPE_CODES: Record<JournalType, string> = {
   msij: "MSIJ",
 };
 
+// How a CkDJ disbursement was paid: check, or cash through the bank (ADA).
+export const CkdjModeSchema = z.enum(["check", "cash"]);
+export type CkdjMode = z.infer<typeof CkdjModeSchema>;
+
+export const CKDJ_MODE_LABELS: Record<CkdjMode, string> = {
+  check: "Check",
+  cash: "Cash",
+};
+
 export const DocumentCodeSchema = z.enum(["po", "bur", "or", "inv", "ar", "rcd", "ris", "lr"]);
 export type DocumentCode = z.infer<typeof DocumentCodeSchema>;
 

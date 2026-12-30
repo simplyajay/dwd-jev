@@ -124,6 +124,7 @@ const buildJevScalarData = (data: CreateJevInput) => ({
   payeeName: ("payeeName" in data ? data.payeeName : null) ?? null,
   description: data.description,
   isBeginningBalance: data.isBeginningBalance ?? false,
+  ckdjMode: "ckdjMode" in data ? data.ckdjMode : null,
 });
 
 export interface IJevRepository {

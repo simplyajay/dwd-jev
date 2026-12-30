@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { JournalTypeSchema } from "../enums.js";
+import { CkdjModeSchema, JournalTypeSchema } from "../enums.js";
 import { PaginationInputSchema } from "../pagination.js";
 import { IncludeDeletedQuerySchema } from "../query.js";
 import {
@@ -54,6 +54,8 @@ export const JevSchema = z.object({
   payeeName: z.string().nullable(),
   description: z.string(),
   isBeginningBalance: z.boolean(),
+  // Set on CkDJ JEVs only.
+  ckdjMode: CkdjModeSchema.nullable(),
   createdAt: z.coerce.date(),
   createdBy: JevUserRefSchema,
   lastUpdatedAt: z.coerce.date(),
@@ -114,15 +116,32 @@ const JevBaseSchema = z.object({
     .optional(),
 });
 
-const CkdjJevSchema = JevBaseSchema.extend({
+const CkdjBaseSchema = JevBaseSchema.extend({
   journalType: z.literal("ckdj"),
   dvNumber: z.string().nonempty("Please enter DV number."),
   dvDate: dateOnlyInput("Select Date"),
   payeeName: z.string().nonempty("Please enter Payee name."),
-  checkNumber: z.string().nonempty("Please enter Check number."),
-  checkDate: dateOnlyInput("Select Date"),
   supportingDocuments: z.array(CkdjSupportingDocumentSchema).optional(),
 });
+
+// Missing ckdjMode means check. Fields of the other mode are dropped.
+const CkdjCheckJevSchema = CkdjBaseSchema.extend({
+  ckdjMode: z.literal("check").default("check"),
+  checkNumber: z.string().nonempty("Please enter Check number."),
+  checkDate: dateOnlyInput("Select Date"),
+});
+
+const CkdjCashJevSchema = CkdjBaseSchema.extend({
+  ckdjMode: z.literal("cash"),
+  adaNumber: z.string().nonempty("Please enter ADA number."),
+  adaDate: dateOnlyInput("Select Date"),
+});
+
+const CkdjJevSchema = z.discriminatedUnion(
+  "ckdjMode",
+  [CkdjCheckJevSchema, CkdjCashJevSchema],
+  { error: "Select Check or Cash." },
+);
 
 const CdjJevSchema = JevBaseSchema.extend({
   journalType: z.literal("cdj"),

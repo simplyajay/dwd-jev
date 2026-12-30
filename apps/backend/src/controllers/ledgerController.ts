@@ -9,13 +9,14 @@ export const getLedger = asyncHandler(async (_req, res) => {
 });
 
 export const getLedgerEntries = asyncHandler(async (_req, res) => {
-  const { chartOfAccountsId, year, month, journalType } = res.locals
+  const { chartOfAccountsId, year, month, journalType, ckdjMode } = res.locals
     .query as LedgerEntriesQuery;
   const entries = await ledgerService.getEntries(
     chartOfAccountsId,
     year,
     month,
     journalType,
+    ckdjMode ?? null,
   );
   res.success(entries, 200);
 });
